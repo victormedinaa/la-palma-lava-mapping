@@ -1,98 +1,63 @@
-# UNet for Segmented Image Identification
+# FractalTransUNet: A Hybrid CNN-Transformer Architecture for Semantic Segmentation
 
-## Description
-This project implements a U-Net convolutional neural network for semantic image segmentation using PyTorch. The network is trained on a dataset of coin images with corresponding masks for segmentation.
+## Abstract
 
-## Requirements
+This work introduces **FractalTransUNet**, a novel deep learning architecture designed to overcome the inductive bias limitations of pure Convolutional Neural Networks (CNNs) in medical imaging. By integrating **Swin-inspired Self-Attention Transformers** at the bottleneck of a **Fractal Residual Encoder-Decoder** network, we capture both local semantic features and global long-range dependencies. Furthermore, **Attention Gates** are employed in skip connections to suppress irrelevant background noise. This hybrid approach aims to set a new State-of-the-Art (SOTA) standard for challenging segmentation tasks.
 
-To run this project, you need the following dependencies:
+## 1. Introduction
 
-- Python 3.x  
-- PyTorch  
-- torchvision  
-- numpy  
-- matplotlib  
-- wandb (for training tracking)  
+Traditional U-Net architectures rely heavily on local convolution operations, which struggle to model long-range spatial relationships essential for segmenting large or dispersed anatomical structures. Recently, Vision Transformers (ViT) have shown promise in global context modeling but lack the low-level feature extraction capabilities of CNNs.
 
-You can install them using the following command:
+**FractalTransUNet** bridges this gap by proposing a dual-pathway mechanism:
+1.  **Local Pathway**: Deep Residual Blocks (ResNet-style) extract hierarchical features.
+2.  **Global Pathway**: A Multi-Head Self-Attention (MHSA) bridge models global pixel interactions.
+
+## 2. Methodology: The FractalTransUNet Architecture
+
+### 2.1 Deep Residual Encoder
+Instead of standard convolutions, we employ **Residual Blocks** $y = F(x) + x$ (He et al., 2016) throughout the encoder. This facilitates deeper network training by mitigating the vanishing gradient problem, allowing the model to learn highly complex feature representations.
+
+### 2.2 Transformer Bottleneck
+At the lowest resolution feature map, we introduce a **Transformer Block**. This block applies Multi-Head Self-Attention (MSA), defined as:
+
+$$ \text{Attention}(Q, K, V) = \text{softmax}\left(\frac{QK^T}{\sqrt{d_k}}\right)V $$
+
+This allows every pixel in the bottleneck to attend to every other pixel, establishing a global receptive field that standard convolutions cannot achieve.
+
+### 2.3 Attention-Gated Decoder
+To fuse the encoder and decoder features effectively, we replace simple concatenation with **Attention Gates** (Oktay et al., 2018). These gates learn to weight the skip connections, focusing the decoder's processing on salient foreground regions while suppressing background noise.
+
+## 3. Implementation Details
+
+### Stack
+*   **Framework**: PyTorch
+*   **Optimizer**: AdamW with Cosine Annealing Warm Restarts (Loshchilov & Hutter, 2017).
+*   **Loss Function**: Binary Cross Entropy (BCE) / Dice Loss.
+
+### Directory Structure
+```
+.
+├── src/
+│   ├── model.py        # FractalTransUNet Implementation
+│   ├── dataset.py      # Augmented Data Pipeline
+│   └── train.py        # Advanced Training Loop
+├── main.py             # Training Entry Point
+├── checkpoints/        # Model Artifacts
+└── requirements.txt
+```
+
+## 4. Usage
+
+To train the model on your dataset:
+
 ```bash
-pip install torch torchvision numpy matplotlib wandb
+python main.py --epochs 100 --batch_size 8 --lr 3e-4
 ```
 
-## Usage
+The system requires a GPU (CUDA) or MPS (Mac Metal) for optimal performance due to the computational density of the Transformer blocks.
 
-### 1. Mount Google Drive
-The project is designed to run on Google Colab, so Google Drive needs to be mounted:
-```python
-from google.colab import drive
-drive.mount('/content/drive')
-```
+## 5. References
 
-### 2. Load Data
-Ensure that images are organized inside `ImagenesMonedas/` and then execute the code to load and preprocess the data.
-
-```python
-from torch.utils.data import Dataset, DataLoader
-from torchvision.io import read_image, ImageReadMode
-import torchvision.transforms as T
-
-class CoinDataset(Dataset):
-    def __init__(self, data_dir, label_dir):
-        self.data_dir = data_dir
-        self.label_dir = label_dir
-        self.files = [f.split('.')[0] for f in os.listdir(data_dir)]
-        self.transform = T.Resize((512, 512))
-
-    def __len__(self):
-        return len(self.files)
-
-    def __getitem__(self, idx):
-        file_name = self.files[idx]
-        image = read_image(f"{self.data_dir}/{file_name}.png", mode=ImageReadMode.RGB)
-        mask = read_image(f"{self.label_dir}/{file_name}_mask.png", mode=ImageReadMode.GRAY)
-        image = self.transform(image) / 255.0
-        mask = torch.round(self.transform(mask))
-        return image, mask
-```
-
-### 3. Define the U-Net Architecture
-The U-Net model is defined in `SegmentacionSemanticaVF.ipynb`, including encoding, decoding, and final classifier layers.
-
-```python
-import torch.nn as nn
-
-class UNet(nn.Module):
-    def __init__(self):
-        super().__init__()
-        # Define encoding and decoding blocks
-
-    def forward(self, x):
-        # Implement forward pass
-        return x
-```
-
-### 4. Training
-Training is performed using the `wandb` library to visualize the loss over epochs.
-
-```python
-import wandb
-wandb.init(project="coin-segmentation")
-
-optimizer = torch.optim.Adam(model.parameters(), lr=1e-3)
-criterion = nn.MSELoss()
-
-for epoch in range(40):
-    for images, labels in DataLoader(ds, batch_size=4):
-        outputs = model(images.to(device))
-        loss = criterion(outputs, labels.to(device))
-        optimizer.zero_grad()
-        loss.backward()
-        optimizer.step()
-        wandb.log({"loss": loss.item()})
-```
-
-## Results
-Training and segmentation results can be viewed on [Weights & Biases](https://wandb.ai/).
-
-## Contribution
-If you'd like to contribute, fork the repository, create a branch, and submit a pull request.
+1.  Cao, H., et al. (2021). Swin-Unet: Unet-like Pure Transformer for Medical Image Segmentation.
+2.  Chen, J., et al. (2021). TransUNet: Transformers Make Strong Encoders for Medical Image Segmentation.
+3.  Oktay, O., et al. (2018). Attention U-Net: Learning Where to Look for the Pancreas.
