@@ -1,63 +1,52 @@
-# FractalTransUNet: A Hybrid CNN-Transformer Architecture for Semantic Segmentation
+# FractalTransUNet
 
-## Abstract
+A controlled study of whether a FractalNet-style multi-path encoder block helps a CNN-ViT U-Net at matched parameters and FLOPs.
 
-This work introduces **FractalTransUNet**, a novel deep learning architecture designed to overcome the inductive bias limitations of pure Convolutional Neural Networks (CNNs) in medical imaging. By integrating **Swin-inspired Self-Attention Transformers** at the bottleneck of a **Fractal Residual Encoder-Decoder** network, we capture both local semantic features and global long-range dependencies. Furthermore, **Attention Gates** are employed in skip connections to suppress irrelevant background noise. This hybrid approach aims to set a new State-of-the-Art (SOTA) standard for challenging segmentation tasks.
+## Status
 
-## 1. Introduction
+The repository is being rebuilt around that question. The original code was a residual U-Net with attention gates and one self-attention block. It had no fractal component, so the earlier README claims about a fractal encoder were wrong and are removed.
 
-Traditional U-Net architectures rely heavily on local convolution operations, which struggle to model long-range spatial relationships essential for segmenting large or dispersed anatomical structures. Recently, Vision Transformers (ViT) have shown promise in global context modeling but lack the low-level feature extraction capabilities of CNNs.
+| Item | State |
+|---|---|
+| Fractal encoder block | not implemented (planned) |
+| U-Net and TransUNet-style baselines | not implemented (planned) |
+| Kvasir-SEG data pipeline and fixed splits | not implemented (planned) |
+| Dice, IoU, HD95, paired bootstrap | not implemented (planned) |
+| Headline result (Dice, fractal minus TransUNet-style) | pending |
 
-**FractalTransUNet** bridges this gap by proposing a dual-pathway mechanism:
-1.  **Local Pathway**: Deep Residual Blocks (ResNet-style) extract hierarchical features.
-2.  **Global Pathway**: A Multi-Head Self-Attention (MHSA) bridge models global pixel interactions.
+What exists today is the foundation: a `src/` package, a size-safe attention residual U-Net that returns logits, a Dice plus cross-entropy loss, a deterministic synthetic shapes dataset, a seeded training loop that writes its config and a run manifest, and CI.
 
-## 2. Methodology: The FractalTransUNet Architecture
-
-### 2.1 Deep Residual Encoder
-Instead of standard convolutions, we employ **Residual Blocks** $y = F(x) + x$ (He et al., 2016) throughout the encoder. This facilitates deeper network training by mitigating the vanishing gradient problem, allowing the model to learn highly complex feature representations.
-
-### 2.2 Transformer Bottleneck
-At the lowest resolution feature map, we introduce a **Transformer Block**. This block applies Multi-Head Self-Attention (MSA), defined as:
-
-$$ \text{Attention}(Q, K, V) = \text{softmax}\left(\frac{QK^T}{\sqrt{d_k}}\right)V $$
-
-This allows every pixel in the bottleneck to attend to every other pixel, establishing a global receptive field that standard convolutions cannot achieve.
-
-### 2.3 Attention-Gated Decoder
-To fuse the encoder and decoder features effectively, we replace simple concatenation with **Attention Gates** (Oktay et al., 2018). These gates learn to weight the skip connections, focusing the decoder's processing on salient foreground regions while suppressing background noise.
-
-## 3. Implementation Details
-
-### Stack
-*   **Framework**: PyTorch
-*   **Optimizer**: AdamW with Cosine Annealing Warm Restarts (Loshchilov & Hutter, 2017).
-*   **Loss Function**: Binary Cross Entropy (BCE) / Dice Loss.
-
-### Directory Structure
-```
-.
-├── src/
-│   ├── model.py        # FractalTransUNet Implementation
-│   ├── dataset.py      # Augmented Data Pipeline
-│   └── train.py        # Advanced Training Loop
-├── main.py             # Training Entry Point
-├── checkpoints/        # Model Artifacts
-└── requirements.txt
-```
-
-## 4. Usage
-
-To train the model on your dataset:
+## Quickstart
 
 ```bash
-python main.py --epochs 100 --batch_size 8 --lr 3e-4
+uv sync
+uv run fractal-train --config configs/smoke.yaml
+uv run pytest
 ```
 
-The system requires a GPU (CUDA) or MPS (Mac Metal) for optimal performance due to the computational density of the Transformer blocks.
+The smoke run trains for three epochs on synthetic shapes on CPU in a few seconds and writes `config.yaml`, `manifest.json` and `last.pt` to `results/smoke/`. The validation Dice it logs is a pipeline check, not a result.
 
-## 5. References
+## Planned design
 
-1.  Cao, H., et al. (2021). Swin-Unet: Unet-like Pure Transformer for Medical Image Segmentation.
-2.  Chen, J., et al. (2021). TransUNet: Transformers Make Strong Encoders for Medical Image Segmentation.
-3.  Oktay, O., et al. (2018). Attention U-Net: Learning Where to Look for the Pancreas.
+- Three models in one codebase and one training loop: U-Net, TransUNet-style (CNN encoder plus ViT bottleneck), and the same with a fractal encoder block (join by mean, local and global drop-path).
+- Width multipliers to match parameters within 5 %, FLOPs reported with `torch.utils.flop_counter.FlopCounterMode`.
+- Kvasir-SEG, three or more seeds, paired bootstrap 95 % confidence intervals on per-image Dice differences, and effect sizes. A null result is a result.
+- ONNX export with a parity test and a CPU latency table.
+
+## Limitations
+
+- No pretrained weights are planned; all models train from scratch.
+- No comparison with nnU-Net is planned. Nothing here implies superiority over it.
+- The fractal idea in segmentation is not claimed to be new; one limited search found no prior use, which is not proof.
+
+## References
+
+- Larsson, Maire, Shakhnarovich (2016). FractalNet: Ultra-deep neural networks without residuals. arXiv:1605.07648.
+- Chen et al. (2021). TransUNet: Transformers make strong encoders for medical image segmentation. arXiv:2102.04306.
+- Ronneberger, Fischer, Brox (2015). U-Net: Convolutional networks for biomedical image segmentation. arXiv:1505.04597.
+- Oktay et al. (2018). Attention U-Net: Learning where to look for the pancreas. arXiv:1804.03999.
+- Jha et al. (2020). Kvasir-SEG: A segmented polyp dataset. arXiv:1911.07069.
+
+## License
+
+MIT.
