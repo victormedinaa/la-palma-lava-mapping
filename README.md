@@ -1,5 +1,8 @@
 # FractalTransUNet
 
+[![ci](https://github.com/victormedinaa/FractalTransUNet/actions/workflows/ci.yml/badge.svg)](https://github.com/victormedinaa/FractalTransUNet/actions/workflows/ci.yml)
+[![license: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
 A controlled study of whether a FractalNet-style multi-path encoder block helps a CNN-ViT U-Net at matched parameters and FLOPs.
 
 ## Status
@@ -47,6 +50,10 @@ The smoke run trains for three epochs on synthetic shapes on CPU in a few second
 - Oktay et al. (2018). Attention U-Net: Learning where to look for the pancreas. arXiv:1804.03999.
 - Jha et al. (2020). Kvasir-SEG: A segmented polyp dataset. arXiv:1911.07069.
 
+## Citation
+
+See `CITATION.cff`.
+
 ## License
 
-MIT.
+MIT, 2024-2026, Victor Medina.

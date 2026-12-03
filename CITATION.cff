@@ -1,0 +1,9 @@
+cff-version: 1.2.0
+message: If you use this software, please cite it as below.
+title: FractalTransUNet
+abstract: A controlled study of whether a FractalNet-style multi-path encoder block helps a CNN-ViT U-Net at matched parameters and FLOPs.
+authors:
+  - family-names: Medina
+    given-names: Victor
+repository-code: https://github.com/victormedinaa/FractalTransUNet
+license: MIT
