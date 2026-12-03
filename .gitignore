@@ -17,3 +17,8 @@ checkpoints/
 *.ipynb_checkpoints
 experiments/
 wandb/
+results/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+.hypothesis/
