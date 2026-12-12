@@ -1,0 +1,14 @@
+{
+  "git_sha": "ebba83392ab7278a6635e1ecc166c23d3738a959",
+  "seed": null,
+  "python": "3.12.3",
+  "packages": {
+    "torch": "2.15.0+cpu",
+    "numpy": "2.5.5",
+    "rasterio": "1.5.2",
+    "onnxruntime": "1.32.0",
+    "pydantic": "2.14.4"
+  },
+  "torch_threads": 2,
+  "cuda_available": false
+}

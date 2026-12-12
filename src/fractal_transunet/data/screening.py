@@ -13,11 +13,12 @@ INVALID_SCL_CLASSES = (SCL_NO_DATA, SCL_SATURATED, SCL_CLOUD_MEDIUM, SCL_CLOUD_H
 def valid_mask(scl: NDArray[np.uint8]) -> NDArray[np.bool_]:
     """True where the SCL class is not no-data, saturated, or medium or high cloud.
 
-    Cloud shadow (3) and thin cirrus (10) are kept on purpose: over this
-    eruption Sen2Cor assigns them to lava. On 2021-09-30, 45 % of the EMS lava
-    pixels are class 10 against 0.2 % elsewhere, so masking cirrus would remove
-    the active flow from training and scoring. Sen2Cor has no plume class; a
-    dense plume tends to be labelled cloud and is masked, a thin plume is not.
+    Thin cirrus (10) is kept on purpose: on 2021-09-30, 45.0 % of the EMS
+    lava pixels are class 10 against 0.17 % elsewhere (`lava scl-census`), so
+    masking cirrus would remove the active flow from training and scoring.
+    Cloud shadow (3) is kept too, because dark fresh lava is easily confused
+    with shadow. Sen2Cor has no plume class; a dense plume tends to be
+    labelled cloud and is masked, a thin plume is not.
     """
     return ~np.isin(scl, INVALID_SCL_CLASSES)
 

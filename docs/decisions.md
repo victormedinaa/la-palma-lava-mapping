@@ -76,12 +76,14 @@ U-Net epoch over 1815 patches plus validation took 65 s.
 
 ## Cloud and plume screening
 
-Context: Sen2Cor's SCL has no plume class. Tabulating SCL classes inside the
-EMS lava extent showed that on 2021-09-30, 45 % of lava pixels are class 10
-(thin cirrus) against 0.2 % of other pixels, and that dark lava is often
-class 3 (cloud shadow) or 6 (water). Options: mask the usual cloud classes
-(3, 8, 9, 10), or only no-data, saturated and medium or high cloud (0, 1, 8,
-9). Choice: the latter. A scene is kept when at most 55 % of the window is
+Context: Sen2Cor's SCL has no plume class. `lava scl-census` tabulates SCL
+classes inside the EMS lava extent; on 2021-09-30, 45.0 % of lava pixels are
+class 10 (thin cirrus) against 0.17 % of other pixels
+(`results/scl_census/scl_in_lava_2021-09-30.csv`). The rest of the lava is
+mostly class 2 (dark area, 37.7 %) and 5 (not vegetated, 10.9 %). Options:
+mask the usual cloud classes (3, 8, 9, 10), or only no-data, saturated and
+medium or high cloud (0, 1, 8, 9). Choice: the latter; cloud shadow is kept
+as well because dark fresh lava is easily confused with shadow. A scene is kept when at most 55 % of the window is
 masked; masked pixels are excluded from training loss and from every metric.
 Consequence: 12 dates pair with a label, against 4 with a 25 % limit and
 the usual mask. Thin plume stays in the data; it is visible over the vent on

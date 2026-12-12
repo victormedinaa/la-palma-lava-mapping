@@ -1,0 +1,13 @@
+scl_class,name,lava_pixels,lava_fraction,other_pixels,other_fraction
+0,no data,0,0.0,0,0.0
+1,saturated or defective,0,0.0,0,0.0
+2,dark area pixels,13507,0.3771,507813,0.4171
+3,cloud shadows,0,0.0,18040,0.0148
+4,vegetation,0,0.0,99228,0.0815
+5,not vegetated,3888,0.1085,62832,0.0516
+6,water,1143,0.0319,324245,0.2663
+7,unclassified,276,0.0077,158432,0.1301
+8,cloud medium probability,751,0.021,20289,0.0167
+9,cloud high probability,133,0.0037,24579,0.0202
+10,thin cirrus,16123,0.4501,2097,0.0017
+11,snow,0,0.0,0,0.0
