@@ -1,7 +1,7 @@
 [project]
 name = "fractal-transunet"
 version = "0.1.0"
-description = "Controlled study of a fractal multi-path encoder in a CNN-ViT U-Net."
+description = "Sentinel-2 mapping of the 2021 La Palma lava flows against Copernicus EMS, comparing a spectral threshold, U-Net, TransUNet-style and fractal-encoder models."
 readme = "README.md"
 requires-python = ">=3.12"
 license = "MIT"

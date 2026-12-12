@@ -1,7 +1,18 @@
 cff-version: 1.2.0
 message: If you use this software, please cite it as below.
 title: FractalTransUNet
-abstract: A controlled study of whether a FractalNet-style multi-path encoder block helps a CNN-ViT U-Net at matched parameters and FLOPs.
+abstract: >-
+  Maps the 2021 Tajogaite lava flows on La Palma from Sentinel-2 L2A imagery and
+  scores a tuned spectral-index threshold, a U-Net, a TransUNet-style model and a
+  FractalNet-encoder variant at matched parameters against the Copernicus EMS
+  EMSR546 delineations on dates later than those used for training, with ONNX
+  export and CPU latency.
+keywords:
+  - lava flow mapping
+  - Sentinel-2
+  - Copernicus EMS
+  - semantic segmentation
+  - FractalNet
 authors:
   - family-names: Medina
     given-names: Victor
