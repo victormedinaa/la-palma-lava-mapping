@@ -2,7 +2,7 @@ import pytest
 import torch
 
 from fractal_transunet.config import load_config
-from fractal_transunet.data import SyntheticShapes
+from fractal_transunet.shapes import SyntheticShapes
 
 
 def test_samples_are_deterministic_and_binary():
