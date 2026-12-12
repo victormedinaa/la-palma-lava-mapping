@@ -110,10 +110,20 @@ on 64-pixel patches and on 512-pixel tiles without interpolation.
 
 ## ONNX exporter
 
-The default exporter in torch 2.15 needs `onnxscript`, which is not a
-dependency. I use the TorchScript-based exporter at fixed input sizes, in
-eval mode, where drop-path is inactive. It prints a deprecation warning;
-parity is tested at two sizes.
+Context: with torch 2.15 (`uv.lock`), `torch.onnx.export` defaults to the
+`torch.export`-based exporter (`dynamo=True`, the default since PyTorch 2.9).
+That path imports `onnxscript`, which is not in `uv.lock`; the default call
+raises `ModuleNotFoundError: No module named 'onnxscript'`. Options: (a) add `onnxscript` and use the new exporter, with
+dynamic shapes declared through `torch.export`; (b) keep the legacy
+TorchScript-based exporter with `dynamo=False`. Choice: (b), the legacy
+exporter, in eval mode (drop-path inactive) at fixed input sizes, one file per
+size. It needs no new dependency, and parity with PyTorch is checked on logits
+at two sizes by `lava deploy` and by
+`test_train_resume_evaluate_and_deploy_end_to_end`.
+Consequence: every export prints two `DeprecationWarning`s (four in the test
+run), the legacy path will disappear in a future torch release, and each input
+size needs its own ONNX file. Moving to (a) means adding `onnxscript`,
+dropping `dynamo=False` and rerunning the parity test; I have not tried it.
 
 ## Baseline indices
 
