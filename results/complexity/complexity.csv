@@ -1,0 +1,4 @@
+model,base_width,parameters,patch_size,gflops_per_patch,unsupported_ops
+unet,22,912253,64,0.5511,
+transunet,21,919549,64,0.4845,
+fractal,18,921637,64,0.6358,

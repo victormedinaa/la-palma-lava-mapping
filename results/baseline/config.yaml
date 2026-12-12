@@ -1,0 +1,6 @@
+data_config: configs/data.yaml
+indices:
+- nhi_swir
+- darkening
+output_dir: results/baseline
+quantile_levels: 1001
