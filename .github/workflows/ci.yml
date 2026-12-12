@@ -5,6 +5,8 @@ on:
 jobs:
   check:
     runs-on: ubuntu-latest
+    env:
+      OMP_NUM_THREADS: "2"
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v10
@@ -13,4 +15,9 @@ jobs:
       - run: uv run ruff format --check .
       - run: uv run mypy src
       - run: uv run pytest
-      - run: uv run fractal-train --config configs/smoke.yaml
+      - name: smoke
+        run: |
+          uv run lava data-synthetic --config configs/smoke/data.yaml
+          for model in unet transunet fractal; do
+            uv run lava train --config configs/smoke/$model.yaml
+          done

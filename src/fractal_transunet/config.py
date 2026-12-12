@@ -96,21 +96,53 @@ class TrainConfig(FrozenModel):
     output_dir: Path
 
 
-class RunConfig(BaseModel):
-    """Configuration of one training run, loaded from YAML."""
+class BaselineConfig(FrozenModel):
+    """Spectral-index baseline: which indices and how many threshold candidates."""
 
-    model_config = ConfigDict(frozen=True, extra="forbid")
+    data_config: Path
+    indices: tuple[str, ...]
+    quantile_levels: int = Field(default=1001, gt=1)
+    output_dir: Path
 
+
+class EvaluateConfig(FrozenModel):
+    """Which prediction directories to score and how to compare them.
+
+    `methods` maps a display name to the directory holding
+    `predictions/<date>.npz`. `comparisons` lists `(a, b)` pairs for the paired
+    tile bootstrap of `IoU(a) - IoU(b)` on the test dates.
+    """
+
+    data_config: Path
+    methods: dict[str, Path]
+    comparisons: tuple[tuple[str, str], ...]
+    bootstrap_resamples: int = Field(default=2000, gt=0)
     seed: int = 0
-    image_size: int = Field(default=64, gt=0)
-    train_images: int = Field(default=64, gt=0)
-    val_images: int = Field(default=16, gt=0)
-    base_filters: int = Field(default=8, gt=0)
-    batch_size: int = Field(default=8, gt=0)
-    epochs: int = Field(default=3, gt=0)
-    learning_rate: float = Field(default=1e-3, gt=0)
-    weight_decay: float = Field(default=1e-4, ge=0)
-    output_dir: Path = Path("results/smoke")
+    output_dir: Path
+    figures_dir: Path
+
+
+class ComplexityConfig(FrozenModel):
+    """Training configs whose models are counted, and where the table goes."""
+
+    train_configs: tuple[Path, ...]
+    output_dir: Path
+
+
+class DeployConfig(FrozenModel):
+    """ONNX export, parity and latency settings.
+
+    `sizes` are square input sides in pixels; `tolerance` is the largest
+    allowed absolute logit difference between PyTorch and ONNX Runtime.
+    """
+
+    checkpoints: dict[str, Path]
+    sizes: tuple[int, ...]
+    tolerance: float = Field(gt=0)
+    warmup_runs: int = Field(ge=0)
+    timed_runs: int = Field(gt=0)
+    seed: int = 0
+    output_dir: Path
 
 
 def _read_yaml(path: Path) -> object:
@@ -137,14 +169,6 @@ def load_train_config(path: Path) -> TrainConfig:
     return TrainConfig.model_validate(_read_yaml(path))
 
 
-def load_config(path: Path) -> RunConfig:
-    """Read and validate a YAML config.
-
-    Raises
-    ------
-    FileNotFoundError
-        If `path` does not exist.
-    pydantic.ValidationError
-        If a field is missing, unknown or out of range.
-    """
-    return RunConfig.model_validate(_read_yaml(path))
+def read_config[ConfigT: BaseModel](path: Path, model: type[ConfigT]) -> ConfigT:
+    """Read and validate a YAML file as `model`; raises like `load_data_config`."""
+    return model.model_validate(_read_yaml(path))
