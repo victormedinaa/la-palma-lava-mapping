@@ -99,9 +99,12 @@ Decisions that shape the numbers, with evidence in `docs/decisions.md`:
 - Split by date: 7 training dates (25 Sep to 9 Nov), 1 validation date
   (19 Nov), 4 test dates (29 Nov to 14 Dec).
 
-Attribution (full text and terms in `data/ATTRIBUTION.md`):
-Copernicus Emergency Management Service (© 2021 European Union), EMSR546.
-Contains modified Copernicus Sentinel data 2021.
+Attribution. Contains modified Copernicus Sentinel data 2021. Each EMS
+product used is credited as "Copernicus EMS © 2021 EU, [EMSR546: AOI 01 La
+Palma: <product>]" with <product> one of MONIT06, MONIT12, MONIT18, MONIT22,
+MONIT38, MONIT44, MONIT49, MONIT53, MONIT56, MONIT58, MONIT60 and MONIT62.
+Every real-data result directory holds the full lines in `ATTRIBUTION.txt`;
+`data/ATTRIBUTION.md` has them with the package names and the terms.
 
 ## Method
 
@@ -210,7 +213,7 @@ tuned thresholds with their size and CPU latency.
 - Kelko, M., Gil, A. (2026). Extending multidimensional Rao's quadratic entropy to optical-radar lava-flow mapping using Sentinel-1 and Sentinel-2: evidence from the 2021 La Palma eruption. Remote Sensing 18(18), 3115. doi:10.3390/rs18183115.
 - Kyriou, A., Nikolakopoulos, K. G. (2022). Lava mapping using Sentinel-1 data after the occurrence of a volcanic eruption: the case of Cumbre Vieja eruption on La Palma, Canary Islands, Spain. Sensors 22(22), 8768. doi:10.3390/s22228768.
 - `rapid_mapping_la_palma`, <https://github.com/Blitu82/rapid_mapping_la_palma> (MIT).
-- Copernicus Emergency Management Service (© 2021 European Union), EMSR546, <https://mapping.emergency.copernicus.eu/activations/EMSR546/>.
+- Copernicus EMS © 2021 EU, [EMSR546: AOI 01 La Palma: MONIT06 to MONIT62], twelve products listed in `data/ATTRIBUTION.md`, <https://mapping.emergency.copernicus.eu/activations/EMSR546/>.
 
 ## Citation
 

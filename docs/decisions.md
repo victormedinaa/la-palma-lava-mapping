@@ -38,14 +38,20 @@ union avoids that double count.
 
 EMS terms (<https://mapping.emergency.copernicus.eu/terms-and-conditions/>,
 last modified 2023-06-07) allow reproduction, distribution and adaptation
-with a source notice; the citation guidelines give the activation form
-"Copernicus Emergency Management Service (© activation_year European
-Union), Activation ID". Sentinel data follow the Legal Notice on the use of
-Copernicus Sentinel Data and Service Information, which requires "Contains
-modified Copernicus Sentinel data [Year]" for modified data; the notice does
-not define the year, and I use the acquisition year, 2021. Planetary Computer
-hands out SAS tokens anonymously (its SAS documentation states no
-subscription key is needed). The exact texts are in `data/ATTRIBUTION.md`.
+with a source notice. Options for the notice: the activation-level form of
+the citation guidelines ("Copernicus Emergency Management Service (©
+activation_year European Union), Activation ID"), or the per-product form EMS
+prints on its own maps. Choice: the per-product form, "Copernicus EMS © 2021
+EU, [EMSR546: AOI 01 La Palma: <product>]", one line for each of the twelve
+products that label a paired date, because the results depend on those
+products and not on the whole activation. Sentinel data follow the Legal
+Notice on the use of Copernicus Sentinel Data and Service Information, which
+requires "Contains modified Copernicus Sentinel data [Year]"; every scene used
+was acquired in 2021, so the year is 2021. Consequence: real-data runs write
+both notices to `ATTRIBUTION.txt` next to their outputs and figures carry
+them as a footer, from one module (`fractal_transunet.data.attribution`).
+Planetary Computer hands out SAS tokens anonymously (its SAS documentation
+states no subscription key is needed). The exact texts are in `data/ATTRIBUTION.md`.
 Only metadata is committed; imagery and vectors are downloaded.
 
 ## Imagery: Planetary Computer `sentinel-2-l2a`, tile 27RYM, baseline 03.00
