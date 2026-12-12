@@ -22,3 +22,5 @@ results/
 .ruff_cache/
 .pytest_cache/
 .hypothesis/
+data/raw/
+data/processed/
