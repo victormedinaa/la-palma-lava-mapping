@@ -92,10 +92,14 @@ Decisions that shape the numbers, with evidence in `docs/decisions.md`:
 - Labels are cumulative and come from COSMO-SkyMed, PAZ, Pleiades and GeoEye
   images, never from Sentinel-2. Label time is the latest of those images;
   pairs keep a gap of at most 1.5 days (observed 0.0 to 1.3).
-- Sen2Cor labels much of the active flow as thin cirrus (45 % of EMS lava
-  pixels on 2021-09-30) and dark lava as cloud shadow, so I mask only
-  no-data, saturated and medium or high cloud. Scenes with more than 55 %
-  masked are dropped. Masked pixels count neither in the loss nor in any score.
+- The standard SCL layer labels much of the active flow as thin cirrus. On
+  2021-09-30, 45.0 % of the EMS lava pixels are class 10 against 0.17 % of
+  all other pixels (`uv run lava scl-census --date 2021-09-30`, output in
+  `results/scl_census/scl_in_lava_2021-09-30.csv`; it reads one SCL window
+  and needs `lava data-fetch` first). Masking cirrus would remove the flow,
+  so I mask only SCL classes 0, 1, 8 and 9 (no data, saturated, medium and
+  high cloud) and drop scenes with more than 55 % of the window masked.
+  Masked pixels count neither in the loss nor in any score.
 - Split by date: 7 training dates (25 Sep to 9 Nov), 1 validation date
   (19 Nov), 4 test dates (29 Nov to 14 Dec).
 
@@ -185,7 +189,8 @@ tuned thresholds with their size and CPU latency.
   surroundings more than the flow, and hot lava brightens SWIR, which
   pushes the index the wrong way. EMS maps tephra as a separate "Ash fall" class.
 - **Standard SCL cloud mask.** Masking thin cirrus and shadow removed the
-  active flow itself and left 4 usable dates; see `docs/decisions.md`.
+  active flow itself (45.0 % of the lava on 2021-09-30, see "Data") and left
+  4 usable dates; see `docs/decisions.md`.
 
 ## Limitations
 
