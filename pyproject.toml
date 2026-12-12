@@ -22,6 +22,7 @@ dependencies = [
 
 [project.scripts]
 fractal-train = "fractal_transunet.train:main"
+lava = "fractal_transunet.cli:main"
 
 [dependency-groups]
 dev = [
