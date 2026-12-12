@@ -5,9 +5,12 @@ import logging
 from collections.abc import Callable, Sequence
 from pathlib import Path
 
+from fractal_transunet.baseline import run_baseline
 from fractal_transunet.config import (
+    BaselineConfig,
     load_data_config,
     load_train_config,
+    read_config,
 )
 from fractal_transunet.data.manifest import load_manifest
 from fractal_transunet.data.pipeline import build_manifest, fetch
@@ -45,6 +48,10 @@ def _train(args: argparse.Namespace) -> None:
     LOGGER.info("best validation IoU %.4f at epoch %d", state.best_iou, state.best_epoch)
 
 
+def _baseline(args: argparse.Namespace) -> None:
+    run_baseline(read_config(args.config, BaselineConfig))
+
+
 COMMANDS: tuple[tuple[str, Handler, str, Path | None], ...] = (
     (
         "data-manifest",
@@ -62,6 +69,12 @@ COMMANDS: tuple[tuple[str, Handler, str, Path | None], ...] = (
         "data-synthetic",
         _data_synthetic,
         "Write a small synthetic dataset with the real band layout.",
+        None,
+    ),
+    (
+        "baseline",
+        _baseline,
+        "Tune spectral-index thresholds on training dates and predict every date.",
         None,
     ),
     ("train", _train, "Train one model, keep the best checkpoint, predict every date.", None),
