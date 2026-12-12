@@ -1,5 +1,6 @@
 """Validated YAML configurations for data preparation, training and evaluation."""
 
+import re
 from datetime import date
 from pathlib import Path
 from typing import Literal
@@ -8,6 +9,7 @@ import yaml
 from pydantic import BaseModel, ConfigDict, Field
 
 ModelName = Literal["unet", "transunet", "fractal"]
+SEED_SUFFIX = re.compile(r"_seed\d+$")
 
 
 class FrozenModel(BaseModel):
@@ -94,6 +96,19 @@ class TrainConfig(FrozenModel):
     patience: int = Field(gt=0)
     max_train_patches: int | None = Field(default=None, gt=0)
     output_dir: Path
+
+
+def with_seed(config: TrainConfig, seed: int) -> TrainConfig:
+    """Copy of `config` that trains with `seed` and writes to a directory named after it.
+
+    The output directory's `_seed<k>` suffix is replaced by `_seed<seed>`, or
+    appended when absent: `results/runs/unet_seed1` with seed 2 becomes
+    `results/runs/unet_seed2`, so runs with different seeds never share a
+    directory.
+    """
+    stem = SEED_SUFFIX.sub("", config.output_dir.name)
+    output_dir = config.output_dir.with_name(f"{stem}_seed{seed}")
+    return config.model_copy(update={"seed": seed, "output_dir": output_dir})
 
 
 class BaselineConfig(FrozenModel):

@@ -16,6 +16,7 @@ from fractal_transunet.config import (
     load_data_config,
     load_train_config,
     read_config,
+    with_seed,
 )
 from fractal_transunet.data.manifest import load_manifest
 from fractal_transunet.data.pipeline import build_manifest, fetch, http_client
@@ -34,6 +35,14 @@ SYNTHETIC_DATES = 6
 DEFAULT_CENSUS_DATE = "2021-09-30"
 DEFAULT_CENSUS_DIR = Path("results/scl_census")
 Handler = Callable[[argparse.Namespace], None]
+
+
+def non_negative_int(text: str) -> int:
+    """Argparse type for seeds: an integer of at least 0."""
+    value = int(text)
+    if value < 0:
+        raise argparse.ArgumentTypeError(f"expected an integer >= 0, got {value}")
+    return value
 
 
 def _data_manifest(args: argparse.Namespace) -> None:
@@ -56,7 +65,11 @@ def _data_synthetic(args: argparse.Namespace) -> None:
 
 
 def _train(args: argparse.Namespace) -> None:
-    state = train(load_train_config(args.config), resume_from=args.resume)
+    config = load_train_config(args.config)
+    if args.seed is not None:
+        config = with_seed(config, args.seed)
+        LOGGER.info("seed %d from the command line, writing to %s", args.seed, config.output_dir)
+    state = train(config, resume_from=args.resume)
     LOGGER.info("best validation IoU %.4f at epoch %d", state.best_iou, state.best_epoch)
 
 
@@ -168,6 +181,12 @@ def build_parser() -> argparse.ArgumentParser:
         commands[name] = command
     commands["train"].add_argument(
         "--resume", type=Path, default=None, help="Checkpoint (last.pt) to continue from."
+    )
+    commands["train"].add_argument(
+        "--seed",
+        type=non_negative_int,
+        default=None,
+        help="Override the config seed; the output directory becomes <name>_seed<N>.",
     )
     commands["predict"].add_argument(
         "--checkpoint", type=Path, required=True, help="Trained best.pt."
