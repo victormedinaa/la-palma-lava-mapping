@@ -1,1 +1,1 @@
-"""Controlled study of a fractal multi-path encoder in a CNN-ViT U-Net."""
+"""Sentinel-2 lava-extent mapping of the 2021 La Palma eruption against Copernicus EMS."""
