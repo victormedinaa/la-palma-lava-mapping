@@ -56,8 +56,8 @@ tiles 28RBS and 27RYM. 28RBS has no item over the window from 15 October to
 (processing baseline 03.00) and a reprocessed copy (04.00, with a +1000
 digital-number offset) exist. Choice: 27RYM only, baseline 03.00 only, one
 grid in EPSG:32627. The offset is still handled in code. Consequence: one
-CRS, no mosaicking, consistent radiometry; the window is clipped 60 m on
-the east by the tile edge and trimmed to whole 64-pixel patches
+CRS, no mosaicking, consistent radiometry; the window is clipped about 150 m
+on the east by the tile edge and trimmed to whole 64-pixel patches
 (1152 x 1088 pixels, 125 km²).
 
 ## Bands and patch size
