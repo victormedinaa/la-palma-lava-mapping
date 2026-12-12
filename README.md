@@ -161,11 +161,33 @@ uv run lava complexity --config configs/complexity.yaml
 uv run lava deploy --config configs/deploy.yaml         # estimate 10 min: export, parity, latency at 64 and 512 px
 ```
 
+The headline configs train seed 1. Seeds 2 and 3 come from the same configs
+with `--seed`, which also renames the output directory to
+`results/runs/<model>_seed<N>`, so no run overwrites another (about 2 h 40 min
+per extra seed for the three models, estimated as above):
+
+```bash
+for seed in 2 3; do
+  for model in unet transunet fractal; do
+    uv run lava train --config configs/train/$model.yaml --seed $seed
+  done
+done
+uv run lava evaluate --config configs/evaluate_seeds.yaml  # seeds 1-3 as separate rows
+```
+
+`configs/evaluate_seeds.yaml` scores every seed directory as its own method in
+`results/evaluation_seeds/`, one row per seed; it does not average over seeds.
 Each run writes its resolved config, git SHA, seed and package versions next
-to its outputs. `lava train --resume results/runs/<model>_seed0/last.pt`
-continues an interrupted run. Training is seeded (Python, PyTorch, and a
-per-item NumPy generator for augmentation); I have not checked bitwise
-reproducibility across thread counts or machines.
+to its outputs, and
+
+```bash
+uv run lava train --config configs/train/unet.yaml --resume results/runs/unet_seed1/last.pt
+```
+
+continues an interrupted run (add the same `--seed` for seeds 2 and 3).
+Training is seeded (Python, PyTorch, and a per-item NumPy generator for
+augmentation); I have not checked bitwise reproducibility across thread
+counts or machines.
 
 ## How this differs from existing work
 
@@ -203,7 +225,7 @@ tuned thresholds with their size and CPU latency.
 - Plume is not masked unless Sen2Cor calls it cloud; it covers the vent on
   2021-10-30, a training date.
 - Every model is trained from scratch with one recipe and no pretrained
-  weights; a pretrained TransUNet backbone is not compared. One seed per
+  weights; a pretrained TransUNet backbone is not compared. One seed (seed 1) per
   model in the headline.
 - The study window loses about 150 m on the east to the tile edge and is trimmed to
   whole 64-pixel patches; the flow lies well inside it.

@@ -131,6 +131,18 @@ dropping `dynamo=False` and rerunning the parity test; I have not tried it.
 of mean NIR-SWIR reflectance from the pre-event scene. Both thresholds are
 tuned on training dates by pooled IoU and applied unchanged.
 
+## Seeds
+
+Context: the brief asks for several seeds, and one seed per model fits the
+3 h CPU budget. Options: one config file per seed, or a `--seed` flag on
+`lava train`. Choice: the flag. It replaces the config seed before anything
+is seeded and renames the output directory's `_seed<k>` suffix to the new
+seed, so the resolved `config.yaml`, `provenance.json` and `summary.json`
+all record it and two seeds never share a directory. Headline configs use
+seed 1; seeds 2 and 3 are extra runs scored by `configs/evaluate_seeds.yaml`.
+Consequence: no copy of the training configs per seed; evaluation lists each
+seed as its own method and does not average.
+
 ## mypy
 
 Rasterio, affine, ONNX Runtime and parts of matplotlib ship no type
