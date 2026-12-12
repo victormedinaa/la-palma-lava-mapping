@@ -5,7 +5,14 @@ import pytest
 import yaml
 
 from fractal_transunet.cli import build_parser, main
-from fractal_transunet.config import TrainConfig, load_data_config, with_seed
+from fractal_transunet.config import (
+    EvaluateConfig,
+    TrainConfig,
+    load_data_config,
+    load_train_config,
+    read_config,
+    with_seed,
+)
 from fractal_transunet.synthetic import write_synthetic_dataset
 
 SMOKE_DATA = Path("configs/smoke/data.yaml")
@@ -78,3 +85,12 @@ def test_cli_seed_runs_write_distinct_directories_with_the_seed_recorded(tmp_pat
         assert json.loads((run / "summary.json").read_text())["seed"] == seed
         assert (run / "best.pt").is_file()
     assert not (tmp_path / "runs/unet_seed0").exists()
+
+
+def test_multi_seed_evaluation_config_points_at_the_seed_override_directories():
+    methods = read_config(Path("configs/evaluate_seeds.yaml"), EvaluateConfig).methods
+    for model in ("unet", "transunet", "fractal"):
+        headline = load_train_config(Path(f"configs/train/{model}.yaml"))
+        assert headline.seed == 1
+        for seed in (1, 2, 3):
+            assert methods[f"{model}_seed{seed}"] == with_seed(headline, seed).output_dir
