@@ -18,11 +18,12 @@ from fractal_transunet.config import (
     read_config,
 )
 from fractal_transunet.data.manifest import load_manifest
-from fractal_transunet.data.pipeline import build_manifest, fetch
+from fractal_transunet.data.pipeline import build_manifest, fetch, http_client
 from fractal_transunet.deploy import run_deployment
 from fractal_transunet.evaluate import evaluate
 from fractal_transunet.figures import make_figures
 from fractal_transunet.predict import predict_scene
+from fractal_transunet.scl_census import planetary_computer_reader, run_census
 from fractal_transunet.synthetic import write_synthetic_dataset
 from fractal_transunet.train import train
 
@@ -30,6 +31,8 @@ LOGGER = logging.getLogger("fractal_transunet")
 DEFAULT_DATA_CONFIG = Path("configs/data.yaml")
 SYNTHETIC_SIZE = 128
 SYNTHETIC_DATES = 6
+DEFAULT_CENSUS_DATE = "2021-09-30"
+DEFAULT_CENSUS_DIR = Path("results/scl_census")
 Handler = Callable[[argparse.Namespace], None]
 
 
@@ -86,6 +89,14 @@ def _predict(args: argparse.Namespace) -> None:
     print(json.dumps({"mask": str(args.output), **estimate.__dict__}))
 
 
+def _scl_census(args: argparse.Namespace) -> None:
+    config = load_data_config(args.config)
+    with http_client() as client:
+        reader = planetary_computer_reader(client, config.stac.token_url)
+        path = run_census(config, args.date, args.output_dir, reader)
+    LOGGER.info("wrote %s", path)
+
+
 COMMANDS: tuple[tuple[str, Handler, str, Path | None], ...] = (
     (
         "data-manifest",
@@ -117,6 +128,12 @@ COMMANDS: tuple[tuple[str, Handler, str, Path | None], ...] = (
         _evaluate,
         "Score predictions per date against EMS and bootstrap differences.",
         None,
+    ),
+    (
+        "scl-census",
+        _scl_census,
+        "Tabulate SCL classes inside and outside the EMS lava extent on one date.",
+        DEFAULT_DATA_CONFIG,
     ),
     ("figures", _figures, "Draw the area-over-time figure and the test-date grid.", None),
     ("complexity", _complexity, "Count parameters and FLOPs of the configured models.", None),
@@ -160,6 +177,17 @@ def build_parser() -> argparse.ArgumentParser:
     )
     commands["predict"].add_argument(
         "--output", type=Path, required=True, help="Output GeoTIFF path."
+    )
+    commands["scl-census"].add_argument(
+        "--date",
+        default=DEFAULT_CENSUS_DATE,
+        help=f"Paired date to tabulate (default: {DEFAULT_CENSUS_DATE}).",
+    )
+    commands["scl-census"].add_argument(
+        "--output-dir",
+        type=Path,
+        default=DEFAULT_CENSUS_DIR,
+        help=f"Where the CSV goes (default: {DEFAULT_CENSUS_DIR}).",
     )
     return parser
 
