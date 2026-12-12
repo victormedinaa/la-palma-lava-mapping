@@ -12,10 +12,10 @@ from torch import Tensor, nn
 from torch.utils.data import DataLoader
 
 from fractal_transunet.config import RunConfig, load_config
-from fractal_transunet.data import SyntheticShapes
 from fractal_transunet.losses import dice_bce_loss, soft_dice
 from fractal_transunet.manifest import write_manifest
 from fractal_transunet.model import AttentionResUNet
+from fractal_transunet.shapes import SyntheticShapes
 
 LOGGER = logging.getLogger("fractal_transunet")
 
