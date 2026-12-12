@@ -4,6 +4,7 @@ import json
 import logging
 
 from fractal_transunet.config import BaselineConfig, load_data_config
+from fractal_transunet.data.attribution import write_attribution
 from fractal_transunet.data.manifest import PRE_EVENT_FILENAME, load_manifest
 from fractal_transunet.data.scenes import load_scene
 from fractal_transunet.indices import INDICES, BandCube, tune_threshold
@@ -22,6 +23,7 @@ def run_baseline(config: BaselineConfig) -> dict[str, dict[str, float]]:
     write_run_record(config, config.output_dir, seed=None)
     data = load_data_config(config.data_config)
     manifest = load_manifest(data.manifest_path)
+    write_attribution(manifest, config.output_dir)
     pre = BandCube.from_scene(load_scene(data.processed_dir / PRE_EVENT_FILENAME), manifest.bands)
     train_scenes = load_dates(data, manifest.split.train)
     all_scenes = load_dates(data, paired_dates(manifest))
