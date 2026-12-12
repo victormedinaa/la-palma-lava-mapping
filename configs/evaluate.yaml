@@ -1,0 +1,16 @@
+data_config: configs/data.yaml
+methods:
+  index_nhi_swir: results/baseline/nhi_swir
+  index_darkening: results/baseline/darkening
+  unet: results/runs/unet_seed0
+  transunet: results/runs/transunet_seed0
+  fractal: results/runs/fractal_seed0
+comparisons:
+  - [fractal, transunet]
+  - [fractal, unet]
+  - [transunet, unet]
+  - [unet, index_darkening]
+bootstrap_resamples: 2000
+seed: 0
+output_dir: results/evaluation
+figures_dir: docs/figures

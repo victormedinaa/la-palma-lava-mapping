@@ -1,0 +1,16 @@
+data_config: configs/smoke/data.yaml
+methods:
+  index_nhi_swir: results/smoke/baseline/nhi_swir
+  index_darkening: results/smoke/baseline/darkening
+  unet: results/smoke/runs/unet
+  transunet: results/smoke/runs/transunet
+  fractal: results/smoke/runs/fractal
+comparisons:
+  - [fractal, transunet]
+  - [fractal, unet]
+  - [transunet, unet]
+  - [unet, index_darkening]
+bootstrap_resamples: 2000
+seed: 0
+output_dir: results/smoke/evaluation
+figures_dir: results/smoke/figures

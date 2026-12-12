@@ -22,3 +22,5 @@ jobs:
             uv run lava train --config configs/smoke/$model.yaml
           done
           uv run lava baseline --config configs/smoke/baseline.yaml
+          uv run lava evaluate --config configs/smoke/evaluate.yaml
+          uv run lava figures --config configs/smoke/evaluate.yaml
