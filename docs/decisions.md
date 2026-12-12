@@ -1,0 +1,120 @@
+# Design decisions
+
+Each entry: context, options, choice, consequence. Sources were read on 2026-12-12.
+
+## Re-scope from polyp segmentation to La Palma lava
+
+Context: the repository began as a medical segmentation idea with no data,
+no evaluation and no fractal code. Options: finish it on Kvasir-SEG, or keep
+the architecture question and move it to a remote-sensing problem with a
+public, dated reference. Choice: the 2021 Tajogaite eruption, scored against
+Copernicus EMS activation EMSR546. Consequence: the fractal-encoder question
+survives unchanged, and every number can be traced to public data with a
+licence that allows redistribution with attribution.
+
+## Labels: EMSR546 `observedEventA`, class `Lava flow`
+
+Context: the activation page
+(<https://mapping.emergency.copernicus.eu/activations/EMSR546/>) lists one
+grading product and 62 monitoring products (MONIT41 is absent), all for AOI01
+La Palma, each with a public vector package on
+`cems-mapping-website.s3.eu-west-1.amazonaws.com`; no login is needed. The
+activation API
+(<https://mapping.emergency.copernicus.eu/activations/api/activations/EMSR546/>)
+confirms "Volcano eruption in La Palma- Spain", activated 2021-09-19 19:08,
+64 products. Each package holds `observedEventA` (polygons with `obj_desc`
+"Lava flow" or "Ash fall") and a `source` table with image name, date, time
+and ground sampling distance. Choice: the union of `Lava flow` polygons per
+product, label time = latest acquisition among the images those polygons
+reference through `dmg_src_id`. Consequence: delineations are cumulative
+(area grows from 103 ha on 20 September to 1241 ha on 17 December). They
+were drawn from COSMO-SkyMed, PAZ, Pleiades and GeoEye images; none
+lists Sentinel-2 as a source, so labels do not share a sensor with the input.
+Products that mosaic two images (for example MONIT06) report overlapping
+features whose `area` fields sum to more than the union; rasterising the
+union avoids that double count.
+
+## Licence and attribution
+
+EMS terms (<https://mapping.emergency.copernicus.eu/terms-and-conditions/>,
+last modified 2023-06-07) allow reproduction, distribution and adaptation
+with a source notice; the citation guidelines give the activation form
+"Copernicus Emergency Management Service (© activation_year European
+Union), Activation ID". Sentinel data follow the Legal Notice on the use of
+Copernicus Sentinel Data and Service Information, which requires "Contains
+modified Copernicus Sentinel data [Year]" for modified data; the notice does
+not define the year, and I use the acquisition year, 2021. Planetary Computer
+hands out SAS tokens anonymously (its SAS documentation states no
+subscription key is needed). The exact texts are in `data/ATTRIBUTION.md`.
+Only metadata is committed; imagery and vectors are downloaded.
+
+## Imagery: Planetary Computer `sentinel-2-l2a`, tile 27RYM, baseline 03.00
+
+Context: the study window (the AOI of the monitoring products) intersects
+tiles 28RBS and 27RYM. 28RBS has no item over the window from 15 October to
+4 November 2021; 27RYM has every date. From December, both the original
+(processing baseline 03.00) and a reprocessed copy (04.00, with a +1000
+digital-number offset) exist. Choice: 27RYM only, baseline 03.00 only, one
+grid in EPSG:32627. The offset is still handled in code. Consequence: one
+CRS, no mosaicking, consistent radiometry; the window is clipped 60 m on
+the east by the tile edge and trimmed to whole 64-pixel patches
+(1152 x 1088 pixels, 125 km²).
+
+## Bands and patch size
+
+Choice: B02, B03, B04, B08 at 10 m and B11, B12 at 20 m repeated 2 x 2 onto
+the 10 m grid, patches of 64 x 64. Reason: SWIR carries the hot-lava signal,
+NIR separates fresh lava from vegetation, and six bands keep a laptop epoch
+near one minute. Measured with two threads on a shared 8-core machine: one
+U-Net epoch over 1815 patches plus validation took 65 s.
+
+## Cloud and plume screening
+
+Context: Sen2Cor's SCL has no plume class. Tabulating SCL classes inside the
+EMS lava extent showed that on 2021-09-30, 45 % of lava pixels are class 10
+(thin cirrus) against 0.2 % of other pixels, and that dark lava is often
+class 3 (cloud shadow) or 6 (water). Options: mask the usual cloud classes
+(3, 8, 9, 10), or only no-data, saturated and medium or high cloud (0, 1, 8,
+9). Choice: the latter. A scene is kept when at most 55 % of the window is
+masked; masked pixels are excluded from training loss and from every metric.
+Consequence: 12 dates pair with a label, against 4 with a 25 % limit and
+the usual mask. Thin plume stays in the data; it is visible over the vent on
+2021-10-30 (a training date) and is not masked.
+
+## Pairing and split
+
+Pairs keep the EMS product nearest in time with a gap of at most 1.5 days
+(observed gaps: 0.0 to 1.3 days). Split by date: the 7 earliest dates train,
+the next validates, the last 4 test. The pre-event reference is the kept
+scene before the onset with the fewest masked pixels (2021-09-10, 1.1 %).
+
+## Model matching
+
+A depth-3 fractal block holds 7 convolutions against 2 in a U-Net stage, so
+the fractal model is narrower. Widths 22, 21 and 18 match parameters within
+1.1 % (912k, 920k, 922k). FLOPs are not matched: 0.55, 0.48 and 0.64 GFLOPs
+per 64 x 64 patch (FlopCounterMode, multiply-add = 2 FLOPs).
+
+## Transformer positions
+
+Fixed 2-D sine-cosine positions instead of learned ones, so one model runs
+on 64-pixel patches and on 512-pixel tiles without interpolation.
+
+## ONNX exporter
+
+The default exporter in torch 2.15 needs `onnxscript`, which is not a
+dependency. I use the TorchScript-based exporter at fixed input sizes, in
+eval mode, where drop-path is inactive. It prints a deprecation warning;
+parity is tested at two sizes.
+
+## Baseline indices
+
+`nhi_swir` is the SWIR normalised hotspot form, `darkening` a normalised drop
+of mean NIR-SWIR reflectance from the pre-event scene. Both thresholds are
+tuned on training dates by pooled IoU and applied unchanged.
+
+## mypy
+
+Rasterio, affine, ONNX Runtime and parts of matplotlib ship no type
+information; their imports are skipped and `fractal_transunet.figures`
+allows untyped calls into `matplotlib.dates`.
