@@ -11,6 +11,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 from fractal_transunet.config import EvaluateConfig, load_data_config
+from fractal_transunet.data.attribution import write_attribution
 from fractal_transunet.data.grid import HECTARES_PER_PIXEL
 from fractal_transunet.data.manifest import DataManifest, load_manifest
 from fractal_transunet.inference import load_prediction
@@ -178,6 +179,7 @@ TileCounts = dict[str, list[NDArray[np.int64]]]
 def _score_all(config: EvaluateConfig) -> tuple[list[DateScore], dict[str, Counts], TileCounts]:
     data = load_data_config(config.data_config)
     manifest = load_manifest(data.manifest_path)
+    write_attribution(manifest, config.output_dir)
     scenes = load_dates(data, paired_dates(manifest))
     scores: list[DateScore] = []
     pooled = {method: Counts(0, 0, 0) for method in config.methods}

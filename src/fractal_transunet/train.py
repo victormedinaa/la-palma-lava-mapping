@@ -13,6 +13,7 @@ from torch import nn
 from torch.utils.data import DataLoader
 
 from fractal_transunet.config import DataConfig, ModelConfig, TrainConfig, load_data_config
+from fractal_transunet.data.attribution import write_attribution
 from fractal_transunet.data.manifest import DataManifest, load_manifest
 from fractal_transunet.inference import DECISION_THRESHOLD, predict_probabilities, save_prediction
 from fractal_transunet.losses import masked_dice_bce
@@ -253,13 +254,15 @@ def _summary(session: Session) -> dict[str, object]:
 def train(config: TrainConfig, resume_from: Path | None) -> TrainState:
     """Train, keep the best checkpoint by validation IoU, then predict every paired date.
 
-    Writes `config.yaml`, `provenance.json`, `last.pt`, `best.pt`,
+    Writes `config.yaml`, `provenance.json`, `ATTRIBUTION.txt` (real data only),
+    `last.pt`, `best.pt`,
     `summary.json` and `predictions/<date>.npz` into `config.output_dir`.
     With `resume_from`, training continues from that checkpoint.
     """
     seed_everything(config.seed)
     write_run_record(config, config.output_dir, config.seed)
     session = _session(config)
+    write_attribution(session.manifest, config.output_dir)
     if resume_from is not None:
         _resume(session, resume_from)
     LOGGER.info(
