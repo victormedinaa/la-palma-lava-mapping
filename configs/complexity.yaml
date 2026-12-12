@@ -1,0 +1,5 @@
+train_configs:
+  - configs/train/unet.yaml
+  - configs/train/transunet.yaml
+  - configs/train/fractal.yaml
+output_dir: results/complexity
