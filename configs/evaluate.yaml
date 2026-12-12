@@ -2,9 +2,9 @@ data_config: configs/data.yaml
 methods:
   index_nhi_swir: results/baseline/nhi_swir
   index_darkening: results/baseline/darkening
-  unet: results/runs/unet_seed0
-  transunet: results/runs/transunet_seed0
-  fractal: results/runs/fractal_seed0
+  unet: results/runs/unet_seed1
+  transunet: results/runs/transunet_seed1
+  fractal: results/runs/fractal_seed1
 comparisons:
   - [fractal, transunet]
   - [fractal, unet]
