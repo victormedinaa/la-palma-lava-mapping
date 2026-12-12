@@ -127,14 +127,10 @@ def _onset(config: DataConfig) -> datetime:
     return datetime.combine(config.eruption_onset, datetime.min.time(), tzinfo=UTC)
 
 
-def build_manifest(config: DataConfig) -> DataManifest:
-    """Search, screen, download EMS products, pair and split.
+Products = list[tuple[EmsProduct, str, LavaLayer]]
 
-    Scenes after the onset whose invalid fraction is at most
-    `max_invalid_fraction` are paired with the EMS product of nearest label
-    time. The pre-event reference is the kept scene before the onset with the
-    smallest invalid fraction.
-    """
+
+def _collect(config: DataConfig) -> tuple[list[ScreenedScene], Grid, Products]:
     query = SceneQuery(
         search_url=config.stac.search_url,
         collection=config.stac.collection,
@@ -149,9 +145,19 @@ def build_manifest(config: DataConfig) -> DataManifest:
         if not items:
             raise ValueError(f"no {config.stac.mgrs_tile} scenes found")
         coverage = raster_bounds(sign(items[0].hrefs[SCL_ASSET], token))
-        probe = grid_from_lonlat(config.aoi_lonlat, config.stac.crs, config.patch_size, coverage)
-        screened = _screen(items, probe, config, token)
-        products = _products(client, config)
+        grid = grid_from_lonlat(config.aoi_lonlat, config.stac.crs, config.patch_size, coverage)
+        return _screen(items, grid, config, token), grid, _products(client, config)
+
+
+def build_manifest(config: DataConfig) -> DataManifest:
+    """Search, screen, download EMS products, pair and split.
+
+    Scenes after the onset whose invalid fraction is at most
+    `max_invalid_fraction` are paired with the EMS product of nearest label
+    time. The pre-event reference is the kept scene before the onset with the
+    smallest invalid fraction.
+    """
+    screened, probe, products = _collect(config)
     kept = [scene for scene in screened if scene.status == STATUS_KEPT]
     post = [scene for scene in kept if scene.item.acquired >= _onset(config)]
     pre = [scene for scene in kept if scene.item.acquired < _onset(config)]
