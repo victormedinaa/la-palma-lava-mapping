@@ -1,0 +1,10 @@
+checkpoints:
+  unet: results/smoke/runs/unet/best.pt
+  transunet: results/smoke/runs/transunet/best.pt
+  fractal: results/smoke/runs/fractal/best.pt
+sizes: [32, 64]
+tolerance: 0.0001
+warmup_runs: 1
+timed_runs: 3
+seed: 0
+output_dir: results/smoke/deployment
