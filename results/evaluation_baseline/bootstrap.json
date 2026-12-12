@@ -1,0 +1,10 @@
+[
+  {
+    "a": "index_nhi_swir",
+    "b": "index_darkening",
+    "observed": 0.11946528054383192,
+    "low": 0.07888781310483065,
+    "high": 0.16208642950177884,
+    "resamples": 2000
+  }
+]

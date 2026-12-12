@@ -1,0 +1,11 @@
+bootstrap_resamples: 2000
+comparisons:
+- - index_nhi_swir
+  - index_darkening
+data_config: configs/data.yaml
+figures_dir: docs/figures/baseline
+methods:
+  index_darkening: results/baseline/darkening
+  index_nhi_swir: results/baseline/nhi_swir
+output_dir: results/evaluation_baseline
+seed: 0
