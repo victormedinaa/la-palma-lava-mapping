@@ -1,13 +1,17 @@
 """Command-line interface: `lava <command> --config PATH`."""
 
 import argparse
+import json
 import logging
 from collections.abc import Callable, Sequence
 from pathlib import Path
 
 from fractal_transunet.baseline import run_baseline
+from fractal_transunet.complexity import run_complexity
 from fractal_transunet.config import (
     BaselineConfig,
+    ComplexityConfig,
+    DeployConfig,
     EvaluateConfig,
     load_data_config,
     load_train_config,
@@ -15,8 +19,10 @@ from fractal_transunet.config import (
 )
 from fractal_transunet.data.manifest import load_manifest
 from fractal_transunet.data.pipeline import build_manifest, fetch
+from fractal_transunet.deploy import run_deployment
 from fractal_transunet.evaluate import evaluate
 from fractal_transunet.figures import make_figures
+from fractal_transunet.predict import predict_scene
 from fractal_transunet.synthetic import write_synthetic_dataset
 from fractal_transunet.train import train
 
@@ -64,6 +70,22 @@ def _figures(args: argparse.Namespace) -> None:
         LOGGER.info("wrote %s", path)
 
 
+def _complexity(args: argparse.Namespace) -> None:
+    run_complexity(read_config(args.config, ComplexityConfig))
+
+
+def _deploy(args: argparse.Namespace) -> None:
+    for row in run_deployment(read_config(args.config, DeployConfig)):
+        LOGGER.info("%s", row)
+
+
+def _predict(args: argparse.Namespace) -> None:
+    data = load_data_config(args.config)
+    grid = load_manifest(data.manifest_path).grid.to_grid()
+    estimate = predict_scene(args.checkpoint, args.scene, grid, args.output)
+    print(json.dumps({"mask": str(args.output), **estimate.__dict__}))
+
+
 COMMANDS: tuple[tuple[str, Handler, str, Path | None], ...] = (
     (
         "data-manifest",
@@ -97,6 +119,14 @@ COMMANDS: tuple[tuple[str, Handler, str, Path | None], ...] = (
         None,
     ),
     ("figures", _figures, "Draw the area-over-time figure and the test-date grid.", None),
+    ("complexity", _complexity, "Count parameters and FLOPs of the configured models.", None),
+    ("deploy", _deploy, "Export to ONNX, check parity with PyTorch and time ONNX Runtime.", None),
+    (
+        "predict",
+        _predict,
+        "Map a processed scene to a lava GeoTIFF and an area in hectares.",
+        DEFAULT_DATA_CONFIG,
+    ),
 )
 
 
@@ -121,6 +151,15 @@ def build_parser() -> argparse.ArgumentParser:
         commands[name] = command
     commands["train"].add_argument(
         "--resume", type=Path, default=None, help="Checkpoint (last.pt) to continue from."
+    )
+    commands["predict"].add_argument(
+        "--checkpoint", type=Path, required=True, help="Trained best.pt."
+    )
+    commands["predict"].add_argument(
+        "--scene", type=Path, required=True, help="Processed scene .npz from data-fetch."
+    )
+    commands["predict"].add_argument(
+        "--output", type=Path, required=True, help="Output GeoTIFF path."
     )
     return parser
 

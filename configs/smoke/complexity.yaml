@@ -1,0 +1,5 @@
+train_configs:
+  - configs/smoke/unet.yaml
+  - configs/smoke/transunet.yaml
+  - configs/smoke/fractal.yaml
+output_dir: results/smoke/complexity
