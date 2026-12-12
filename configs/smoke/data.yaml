@@ -1,0 +1,25 @@
+stac:
+  search_url: https://planetarycomputer.microsoft.com/api/stac/v1/search
+  token_url: https://planetarycomputer.microsoft.com/api/sas/v1/token/sentinel2l2a01/sentinel2-l2
+  collection: sentinel-2-l2a
+  mgrs_tile: 27RYM
+  crs: EPSG:32627
+  start: 2021-09-01
+  end: 2021-12-31
+  processing_baseline: "03.00"
+ems:
+  products_csv: data/ems_products.csv
+  lava_layer: observedEventA
+  lava_class: Lava flow
+split:
+  val_dates: 1
+  test_dates: 2
+aoi_lonlat: [-17.948285, 28.552031, -17.832656, 28.65612]
+eruption_onset: 2021-09-19
+bands: [B02, B03, B04, B08, B11, B12]
+max_invalid_fraction: 0.55
+max_label_gap_days: 1.5
+patch_size: 32
+raw_dir: results/smoke/raw
+processed_dir: results/smoke/data
+manifest_path: results/smoke/data/manifest.json
