@@ -8,12 +8,15 @@ from pathlib import Path
 from fractal_transunet.baseline import run_baseline
 from fractal_transunet.config import (
     BaselineConfig,
+    EvaluateConfig,
     load_data_config,
     load_train_config,
     read_config,
 )
 from fractal_transunet.data.manifest import load_manifest
 from fractal_transunet.data.pipeline import build_manifest, fetch
+from fractal_transunet.evaluate import evaluate
+from fractal_transunet.figures import make_figures
 from fractal_transunet.synthetic import write_synthetic_dataset
 from fractal_transunet.train import train
 
@@ -52,6 +55,15 @@ def _baseline(args: argparse.Namespace) -> None:
     run_baseline(read_config(args.config, BaselineConfig))
 
 
+def _evaluate(args: argparse.Namespace) -> None:
+    evaluate(read_config(args.config, EvaluateConfig))
+
+
+def _figures(args: argparse.Namespace) -> None:
+    for path in make_figures(read_config(args.config, EvaluateConfig)):
+        LOGGER.info("wrote %s", path)
+
+
 COMMANDS: tuple[tuple[str, Handler, str, Path | None], ...] = (
     (
         "data-manifest",
@@ -78,6 +90,13 @@ COMMANDS: tuple[tuple[str, Handler, str, Path | None], ...] = (
         None,
     ),
     ("train", _train, "Train one model, keep the best checkpoint, predict every date.", None),
+    (
+        "evaluate",
+        _evaluate,
+        "Score predictions per date against EMS and bootstrap differences.",
+        None,
+    ),
+    ("figures", _figures, "Draw the area-over-time figure and the test-date grid.", None),
 )
 
 
