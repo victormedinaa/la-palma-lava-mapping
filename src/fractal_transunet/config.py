@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Literal
 
 import yaml
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 ModelName = Literal["unet", "transunet", "fractal"]
 SEED_SUFFIX = re.compile(r"_seed\d+$")
@@ -135,6 +135,34 @@ class EvaluateConfig(FrozenModel):
     seed: int = 0
     output_dir: Path
     figures_dir: Path
+
+
+class SeedEvaluateConfig(FrozenModel):
+    """Runs of each method across seeds, and which methods to compare.
+
+    `runs` maps a method name to the directories of its runs, each holding
+    `predictions/<date>.npz`; a deterministic method such as a threshold has
+    one. `comparisons` lists `(a, b)` pairs for the seed-and-tile bootstrap of
+    seed-mean pooled test IoU `a - b`.
+    """
+
+    data_config: Path
+    runs: dict[str, tuple[Path, ...]]
+    comparisons: tuple[tuple[str, str], ...]
+    bootstrap_resamples: int = Field(default=2000, gt=0)
+    seed: int = 0
+    output_dir: Path
+    figures_dir: Path
+
+    @model_validator(mode="after")
+    def _known_methods(self) -> "SeedEvaluateConfig":
+        empty = [name for name, paths in self.runs.items() if not paths]
+        if empty:
+            raise ValueError(f"methods without runs: {empty}")
+        unknown = {name for pair in self.comparisons for name in pair} - set(self.runs)
+        if unknown:
+            raise ValueError(f"comparisons name unknown methods: {sorted(unknown)}")
+        return self
 
 
 class ComplexityConfig(FrozenModel):
