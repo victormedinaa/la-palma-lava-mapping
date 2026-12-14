@@ -21,8 +21,11 @@ jobs:
           for model in unet transunet fractal; do
             uv run lava train --config configs/smoke/$model.yaml
           done
+          uv run lava train --config configs/smoke/fractal.yaml --seed 2
           uv run lava baseline --config configs/smoke/baseline.yaml
           uv run lava evaluate --config configs/smoke/evaluate.yaml
           uv run lava figures --config configs/smoke/evaluate.yaml
+          uv run lava evaluate-seeds --config configs/smoke/evaluate_seeds.yaml
+          uv run lava figures-seeds --config configs/smoke/evaluate_seeds.yaml
           uv run lava complexity --config configs/smoke/complexity.yaml
           uv run lava deploy --config configs/smoke/deploy.yaml
