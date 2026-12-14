@@ -3,7 +3,7 @@
 import csv
 import json
 import logging
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
@@ -150,7 +150,10 @@ def _summary_rows(
 def evaluate(config: EvaluateConfig) -> list[dict[str, object]]:
     """Write `per_date.csv`, `summary.csv` and `bootstrap.json`; return the summary rows."""
     write_run_record(config, config.output_dir, config.seed)
-    scores, pooled, tiles = _score_all(config)
+    write_attribution(
+        load_manifest(load_data_config(config.data_config).manifest_path), config.output_dir
+    )
+    scores, pooled, tiles = score_methods(config.data_config, config.methods)
     rng = np.random.default_rng(config.seed)
     comparisons = [
         BootstrapResult(
@@ -176,14 +179,21 @@ def evaluate(config: EvaluateConfig) -> list[dict[str, object]]:
 TileCounts = dict[str, list[NDArray[np.int64]]]
 
 
-def _score_all(config: EvaluateConfig) -> tuple[list[DateScore], dict[str, Counts], TileCounts]:
-    data = load_data_config(config.data_config)
+def score_methods(
+    data_config: Path, methods: Mapping[str, Path]
+) -> tuple[list[DateScore], dict[str, Counts], TileCounts]:
+    """Score each method's `predictions/<date>.npz` on every paired date.
+
+    Returns per-date scores, pooled test-date counts per method, and per
+    method one `(n_tiles, 3)` array of tile counts for each test date, oldest
+    first.
+    """
+    data = load_data_config(data_config)
     manifest = load_manifest(data.manifest_path)
-    write_attribution(manifest, config.output_dir)
     scenes = load_dates(data, paired_dates(manifest))
     scores: list[DateScore] = []
-    pooled = {method: Counts(0, 0, 0) for method in config.methods}
-    tiles: dict[str, list[NDArray[np.int64]]] = {method: [] for method in config.methods}
+    pooled = {method: Counts(0, 0, 0) for method in methods}
+    tiles: dict[str, list[NDArray[np.int64]]] = {method: [] for method in methods}
     for scene in scenes:
         reference, valid = scene.label > 0, scene.valid
         split = split_of(manifest, scene.date)
@@ -194,7 +204,7 @@ def _score_all(config: EvaluateConfig) -> tuple[list[DateScore], dict[str, Count
             valid_fraction=round(float(valid.mean()), 4),
             ems_full_ha=round(float(reference.sum()) * HECTARES_PER_PIXEL, 2),
         )
-        for method, directory in config.methods.items():
+        for method, directory in methods.items():
             predicted = load_prediction(directory / "predictions", scene.date)
             counts = confusion(predicted, reference, valid)
             scores.append(_score(method, counts, context))
