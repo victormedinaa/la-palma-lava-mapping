@@ -1,0 +1,52 @@
+[
+  {
+    "a": "fractal",
+    "b": "unet",
+    "runs_a": 3,
+    "runs_b": 3,
+    "observed": -0.0168,
+    "low": -0.0419,
+    "high": 0.0088,
+    "resamples": 2000
+  },
+  {
+    "a": "fractal",
+    "b": "transunet",
+    "runs_a": 3,
+    "runs_b": 3,
+    "observed": -0.0117,
+    "low": -0.0429,
+    "high": 0.0207,
+    "resamples": 2000
+  },
+  {
+    "a": "transunet",
+    "b": "unet",
+    "runs_a": 3,
+    "runs_b": 3,
+    "observed": -0.0051,
+    "low": -0.0295,
+    "high": 0.0138,
+    "resamples": 2000
+  },
+  {
+    "a": "unet",
+    "b": "index_nhi_swir",
+    "runs_a": 3,
+    "runs_b": 1,
+    "observed": 0.0403,
+    "low": 0.0064,
+    "high": 0.0791,
+    "resamples": 2000
+  },
+  {
+    "a": "fractal",
+    "b": "index_nhi_swir",
+    "runs_a": 3,
+    "runs_b": 1,
+    "observed": 0.0235,
+    "low": -0.0225,
+    "high": 0.0725,
+    "resamples": 2000
+  }
+]
