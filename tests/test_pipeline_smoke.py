@@ -150,6 +150,7 @@ def test_train_resume_evaluate_and_deploy_end_to_end(tmp_path):
         )
     )
     assert {row.size for row in rows} == {32, 48}
+    assert json.loads((tmp_path / "deploy/provenance.json").read_text())["seed"] == 0
     assert all(
         np.isfinite(row.max_abs_logit_diff) and row.max_abs_logit_diff <= 1e-4 for row in rows
     )

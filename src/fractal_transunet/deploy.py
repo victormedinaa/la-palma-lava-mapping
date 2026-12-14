@@ -15,6 +15,7 @@ import torch
 from numpy.typing import NDArray
 
 from fractal_transunet.config import DeployConfig
+from fractal_transunet.provenance import write_run_record
 from fractal_transunet.train import TrainedModel, load_trained
 
 INPUT_NAME = "image"
@@ -100,7 +101,12 @@ def hardware() -> dict[str, object]:
 
 
 def run_deployment(config: DeployConfig) -> list[LatencyRow]:
-    """Export each checkpoint at each size, check parity, time single- and all-thread runs."""
+    """Export each checkpoint at each size, check parity, time single- and all-thread runs.
+
+    Writes `config.yaml` and `provenance.json` first, then `latency.csv` and
+    `hardware.json` into `config.output_dir`.
+    """
+    write_run_record(config, config.output_dir, config.seed)
     rng = np.random.default_rng(config.seed)
     rows: list[LatencyRow] = []
     for name, checkpoint in config.checkpoints.items():
