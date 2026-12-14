@@ -1,0 +1,8 @@
+{
+  "machine": "x86_64",
+  "processor": "x86_64",
+  "system": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+  "logical_cpus": 8,
+  "onnxruntime": "1.32.0",
+  "torch": "2.15.0+cpu"
+}
