@@ -7,15 +7,14 @@ from fractal_transunet.evaluate import DateScore
 from fractal_transunet.metrics import Counts
 from fractal_transunet.seed_statistics import (
     POOLED,
+    compare_seeds,
     iou_of_counts,
+    location_weights,
     mean_std,
-    observed_difference,
     resampled_pooled_iou,
     run_scores,
-    seed_tile_bootstrap,
     seed_tile_differences,
     summarise_seeds,
-    tile_weights,
 )
 
 
@@ -23,7 +22,7 @@ def date_score(date, iou, f1, error):
     return DateScore("m", date, "test", 0.0, 1.0, iou, f1, 0.0, 0.0, error, 0.0)
 
 
-def random_run(rng, tiles=(12, 9)):
+def random_run(rng, tiles=(12, 12)):
     return [rng.integers(0, 40, size=(n, 3)) for n in tiles]
 
 
@@ -71,15 +70,25 @@ def test_iou_of_counts_by_hand_and_empty_union():
 
 def test_resampled_pooled_iou_applies_draw_counts_by_hand():
     tiles = [np.array([[1, 0, 0], [0, 1, 1]])]
-    weights = [np.array([[2.0, 0.0], [0.0, 2.0], [1.0, 1.0]])]
+    weights = np.array([[2.0, 0.0], [0.0, 2.0], [1.0, 1.0]])
     assert resampled_pooled_iou(tiles, weights) == pytest.approx([1.0, 0.0, 1 / 3])
 
 
-def test_tile_weights_draw_every_tile_count_once_per_resample():
-    weights = tile_weights([5, 3], 50, np.random.default_rng(0))
-    assert [w.shape for w in weights] == [(50, 5), (50, 3)]
-    assert np.all(weights[0].sum(axis=1) == 5)
-    assert np.all(weights[1].sum(axis=1) == 3)
+def test_location_weights_draw_every_location_count_once_per_resample():
+    weights = location_weights(5, 50, np.random.default_rng(0))
+    assert weights.shape == (50, 5)
+    assert np.all(weights.sum(axis=1) == 5)
+
+
+def test_one_location_draw_is_shared_by_every_date():
+    hit_on_first_date = np.array([[1, 0, 0], [0, 0, 0]])
+    false_alarm_on_second_date = np.array([[0, 0, 0], [0, 1, 0]])
+    run = [hit_on_first_date, false_alarm_on_second_date]
+    weights = np.array([[2.0, 0.0], [0.0, 2.0], [1.0, 1.0]])
+    assert resampled_pooled_iou(run, weights) == pytest.approx([1.0, 0.0, 0.5])
+    empty = [np.zeros((2, 3), dtype=np.int64)] * 2
+    differences = seed_tile_differences([run], [empty], 400, np.random.default_rng(0))
+    assert set(np.round(differences, 6)) == {-1.0, -0.5, 0.0}
 
 
 def test_bootstrap_is_deterministic_under_a_fixed_seed():
@@ -107,14 +116,15 @@ def test_seed_resampling_draws_whole_runs():
     half = [np.array([[2, 1, 1]])]
     differences = seed_tile_differences([perfect, missed], [half], 400, np.random.default_rng(2))
     assert set(np.round(differences, 6)) == {-0.5, 0.0, 0.5}
-    assert observed_difference([perfect, missed], [half]) == pytest.approx(0.0)
+    result = compare_seeds(("a", "b"), [perfect, missed], [half], 10, np.random.default_rng(0))
+    assert result.observed == pytest.approx(0.0)
 
 
 def test_interval_brackets_a_clear_difference():
     rng = np.random.default_rng(4)
     worse = [random_run(rng) for _ in range(3)]
     better = [[t * np.array([3, 1, 1]) for t in run] for run in worse]
-    result = seed_tile_bootstrap(("a", "b"), better, worse, 500, np.random.default_rng(0))
+    result = compare_seeds(("a", "b"), better, worse, 500, np.random.default_rng(0))
     assert 0 < result.low <= result.observed <= result.high
     assert (result.runs_a, result.runs_b, result.resamples) == (3, 3, 500)
 
@@ -125,6 +135,12 @@ def test_runs_on_different_tiles_are_rejected():
         seed_tile_differences(
             [random_run(rng)], [random_run(rng, (12, 8))], 10, np.random.default_rng(0)
         )
+
+
+def test_dates_on_different_tile_grids_are_rejected():
+    run = random_run(np.random.default_rng(0), (12, 8))
+    with pytest.raises(ValueError, match="same tile locations"):
+        seed_tile_differences([run], [run], 10, np.random.default_rng(0))
 
 
 def test_config_rejects_comparisons_of_unknown_methods(tmp_path):

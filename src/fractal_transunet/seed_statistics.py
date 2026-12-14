@@ -1,4 +1,4 @@
-"""Statistics across training seeds: per-run scores, mean and std, and a seed-and-tile bootstrap.
+"""Statistics across training seeds: per-run scores, mean and std, and a location bootstrap.
 
 Every function here is pure; the only randomness comes from the
 `numpy.random.Generator` passed in.
@@ -58,7 +58,7 @@ class SeedSummary:
 
 
 @dataclass(frozen=True)
-class SeedBootstrap:
+class SeedComparison:
     """Observed difference `a - b` of seed-mean pooled test IoU and its percentile interval."""
 
     a: str
@@ -129,42 +129,41 @@ def iou_of_counts(counts: NDArray[np.float64]) -> NDArray[np.float64]:
     return np.divide(tp, union, out=np.ones_like(tp), where=union > 0)
 
 
-def tile_weights(
-    tiles_per_date: Sequence[int], resamples: int, rng: np.random.Generator
-) -> list[NDArray[np.float64]]:
-    """How often each tile is drawn in each resample, shape `(resamples, n_tiles)` per date.
-
-    Each resample draws `n_tiles` tiles with replacement within each date.
-    """
-    weights = []
-    for n_tiles in tiles_per_date:
-        draws = rng.integers(n_tiles, size=(resamples, n_tiles))
-        rows = np.repeat(np.arange(resamples), n_tiles)
-        counts = np.zeros((resamples, n_tiles))
-        np.add.at(counts, (rows, draws.ravel()), 1.0)
-        weights.append(counts)
-    return weights
-
-
-def resampled_pooled_iou(
-    tiles: RunTiles, weights: Sequence[NDArray[np.float64]]
+def location_weights(
+    n_locations: int, resamples: int, rng: np.random.Generator
 ) -> NDArray[np.float64]:
+    """How often each tile location is drawn in each resample, shape `(resamples, n_locations)`.
+
+    Each resample draws `n_locations` locations with replacement.
+    """
+    draws = rng.integers(n_locations, size=(resamples, n_locations))
+    rows = np.repeat(np.arange(resamples), n_locations)
+    counts = np.zeros((resamples, n_locations))
+    np.add.at(counts, (rows, draws.ravel()), 1.0)
+    return counts
+
+
+def resampled_pooled_iou(tiles: RunTiles, weights: NDArray[np.float64]) -> NDArray[np.float64]:
     """Pooled IoU of one run in every resample, shape `(resamples,)`.
 
-    `tiles[d]` is the `(n_tiles, 3)` count array of test date `d` and
-    `weights[d]` the matching `(resamples, n_tiles)` draw counts.
+    `tiles[d]` is the `(n_locations, 3)` count array of test date `d`, rows
+    in the same location order on every date, and `weights` the
+    `(resamples, n_locations)` draw counts, applied to every date alike.
     """
-    summed = sum(w @ t.astype(np.float64) for w, t in zip(weights, tiles, strict=True))
-    return iou_of_counts(np.asarray(summed))
+    per_location = np.sum([t.astype(np.float64) for t in tiles], axis=0)
+    return iou_of_counts(weights @ per_location)
 
 
-def _check_paired(runs: Sequence[RunTiles]) -> list[int]:
+def _shared_locations(runs: Sequence[RunTiles]) -> int:
     if not runs:
         raise ValueError("a method needs at least one run")
     shapes = {tuple(t.shape for t in run) for run in runs}
     if len(shapes) != 1:
         raise ValueError(f"runs do not share the same dates and tiles: {sorted(shapes)}")
-    return [len(t) for t in runs[0]]
+    locations = {len(t) for t in runs[0]}
+    if len(locations) != 1:
+        raise ValueError(f"test dates do not share the same tile locations: {sorted(locations)}")
+    return locations.pop()
 
 
 def _seed_means(
@@ -183,9 +182,10 @@ def seed_tile_differences(
 ) -> NDArray[np.float64]:
     """Bootstrap distribution of `mean_seed IoU(a) - mean_seed IoU(b)`, shape `(resamples,)`.
 
-    Two-stage resampling. Tiles: within each test date, tiles are drawn with
-    replacement, and the same draw is applied to every run of both methods,
-    so the comparison stays paired on the reference pixels. Seeds: each
+    Two-stage resampling. Locations: every test date covers the same tile
+    grid, so one draw of tile locations with replacement is applied to every
+    date (a cluster bootstrap by location) and to every run of both methods,
+    which keeps the comparison paired on the reference pixels. Seeds: each
     method's runs are drawn with replacement, independently for `a` and `b`,
     because seed `k` of two architectures shares the data order but not the
     weights. The statistic is the mean over drawn runs of each run's pooled
@@ -194,49 +194,44 @@ def seed_tile_differences(
     Raises
     ------
     ValueError
-        If a method has no run, or the runs do not share dates and tiles.
+        If a method has no run, the runs do not share dates and tiles, or
+        the test dates differ in tile count.
     """
-    tiles_per_date = _check_paired([*runs_a, *runs_b])
-    weights = tile_weights(tiles_per_date, resamples, rng)
+    weights = location_weights(_shared_locations([*runs_a, *runs_b]), resamples, rng)
     iou_a = np.stack([resampled_pooled_iou(run, weights) for run in runs_a])
     iou_b = np.stack([resampled_pooled_iou(run, weights) for run in runs_b])
     return _seed_means(iou_a, resamples, rng) - _seed_means(iou_b, resamples, rng)
 
 
-def observed_difference(runs_a: Sequence[RunTiles], runs_b: Sequence[RunTiles]) -> float:
-    """Mean over runs of pooled test IoU of `a` minus the same for `b`."""
-
-    def pooled_iou(run: RunTiles) -> float:
-        tp, fp, fn = (int(v) for v in np.concatenate(run).sum(axis=0))
-        return iou(Counts(tp, fp, fn))
-
-    def seed_mean(runs: Sequence[RunTiles]) -> float:
-        return float(np.mean([pooled_iou(run) for run in runs]))
-
-    return seed_mean(runs_a) - seed_mean(runs_b)
+def pooled_iou(run: RunTiles) -> float:
+    """IoU of the `(tp, fp, fn)` counts of one run summed over dates and tiles."""
+    tp, fp, fn = (int(v) for v in np.concatenate(run).sum(axis=0))
+    return iou(Counts(tp, fp, fn))
 
 
-def seed_tile_bootstrap(
+def compare_seeds(
     pair: tuple[str, str],
     runs_a: Sequence[RunTiles],
     runs_b: Sequence[RunTiles],
     resamples: int,
     rng: np.random.Generator,
-) -> SeedBootstrap:
+) -> SeedComparison:
     """Observed difference and percentile 95 % interval from `seed_tile_differences`.
 
-    Neighbouring tiles are spatially correlated and three seeds give few
+    Neighbouring locations are spatially correlated and three seeds give few
     distinct seed draws, so read the interval as descriptive.
     """
     differences = seed_tile_differences(runs_a, runs_b, resamples, rng)
     tail = (1 - CONFIDENCE) / 2
     low, high = np.quantile(differences, [tail, 1 - tail])
-    return SeedBootstrap(
+    iou_a = [pooled_iou(run) for run in runs_a]
+    iou_b = [pooled_iou(run) for run in runs_b]
+    return SeedComparison(
         a=pair[0],
         b=pair[1],
         runs_a=len(runs_a),
         runs_b=len(runs_b),
-        observed=observed_difference(runs_a, runs_b),
+        observed=float(np.mean(iou_a) - np.mean(iou_b)),
         low=float(low),
         high=float(high),
         resamples=resamples,
