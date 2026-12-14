@@ -1,6 +1,6 @@
 # FractalTransUNet: La Palma 2021 lava flows from Sentinel-2
 
-[![ci](https://github.com/victormedinaa/FractalTransUNet/actions/workflows/ci.yml/badge.svg)](https://github.com/victormedinaa/FractalTransUNet/actions/workflows/ci.yml)
+[![ci](https://github.com/victormedinaa/la-palma-lava-mapping/actions/workflows/ci.yml/badge.svg)](https://github.com/victormedinaa/la-palma-lava-mapping/actions/workflows/ci.yml)
 [![license: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 ![python 3.12](https://img.shields.io/badge/python-3.12-blue.svg)
 
