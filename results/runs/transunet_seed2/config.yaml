@@ -1,0 +1,19 @@
+batch_size: 16
+data_config: configs/data.yaml
+learning_rate: 0.002
+max_epochs: 35
+max_train_patches: null
+model:
+  base_width: 21
+  drop_path_global: 0.5
+  drop_path_local: 0.15
+  fractal_depth: 3
+  mlp_ratio: 2
+  name: transunet
+  vit_heads: 4
+  vit_layers: 2
+output_dir: results/runs/transunet_seed2
+patience: 8
+seed: 2
+warmup_fraction: 0.05
+weight_decay: 0.0001

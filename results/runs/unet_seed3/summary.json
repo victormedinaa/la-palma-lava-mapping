@@ -1,0 +1,11 @@
+{
+  "model": "unet",
+  "seed": 3,
+  "parameters": 912253,
+  "best_epoch": 3,
+  "best_val_iou": 0.5707928663761054,
+  "epochs_run": 11,
+  "train_seconds": 516.0,
+  "training_patches": 1815,
+  "torch_threads": 4
+}
