@@ -20,44 +20,70 @@ than those they were trained on? And does a FractalNet-style encoder block
 
 Test dates: 2021-11-29, 12-04, 12-09 and 12-14. Scores are over pixels the
 cloud screen kept, against the EMS EMSR546 extent paired with each scene.
-Pooled IoU and F1 sum the confusion counts over the four dates. Area error is
-predicted minus EMS hectares over the same pixels, averaged over dates. Model
+Pooled IoU and F1 sum the confusion counts over the four dates, so dates
+with more lava weigh more; the date-mean IoU averages the four per-date IoUs
+with equal weight. Area error is predicted minus EMS hectares over the same
+pixels, averaged over dates. Model
 cells are mean ± sample standard deviation over 3 seeds (1, 2, 3); the
 thresholds are deterministic.
 
-| Method | Params | GFLOPs / 64 px patch | Seeds | Pooled IoU | Pooled F1 | Mean abs. area error (ha) | ONNX ms / 64 px patch, 1 thread |
-|---|---|---|---|---|---|---|---|
-| Threshold, SWIR hotspot index | 0 | n/a | 1 | 0.224 | 0.365 | 365 | n/a |
-| Threshold, NIR-SWIR darkening | 0 | n/a | 1 | 0.104 | 0.189 | 7075 | n/a |
-| U-Net | 912k | 0.55 | 3 | 0.264 ± 0.007 | 0.418 ± 0.009 | 502 ± 31 | pending |
-| TransUNet-style | 920k | 0.48 | 3 | 0.259 ± 0.022 | 0.411 ± 0.028 | 536 ± 29 | pending |
-| FractalTransUNet (depth 3) | 922k | 0.64 | 3 | 0.247 ± 0.022 | 0.396 ± 0.028 | 556 ± 31 | pending |
+| Method | Params | GFLOPs / 64 px patch | Seeds | Pooled IoU | Date-mean IoU | Pooled F1 | Mean abs. area error (ha) | ONNX ms / 64 px patch, 1 thread |
+|---|---|---|---|---|---|---|---|---|
+| Threshold, SWIR hotspot index | 0 | n/a | 1 | 0.224 | 0.251 | 0.365 | 365 | n/a |
+| Threshold, NIR-SWIR darkening | 0 | n/a | 1 | 0.104 | 0.112 | 0.189 | 7075 | n/a |
+| U-Net | 912k | 0.55 | 3 | 0.264 ± 0.007 | 0.241 ± 0.007 | 0.418 ± 0.009 | 502 ± 31 | pending |
+| TransUNet-style | 920k | 0.48 | 3 | 0.259 ± 0.022 | 0.235 ± 0.022 | 0.411 ± 0.028 | 536 ± 29 | pending |
+| FractalTransUNet (depth 3) | 922k | 0.64 | 3 | 0.247 ± 0.022 | 0.225 ± 0.023 | 0.396 ± 0.028 | 556 ± 31 | pending |
 
-Sources: `results/evaluation_seeds/seed_summary.csv` (rows `pooled`, all
-methods) and `results/complexity/complexity.csv` (size), from
+Sources: `results/evaluation_seeds/seed_summary.csv` (rows `pooled` and
+`date_mean`, all methods) and `results/complexity/complexity.csv` (size), from
 `uv run lava evaluate-seeds --config configs/evaluate_seeds.yaml`. The ONNX
 column is pending until `lava deploy` is rerun with provenance (see
 "Reproduce").
 
-**The fractal encoder does not help.** FractalTransUNet minus U-Net pooled
-test IoU is -0.017, 95 % interval [-0.042, 0.009]; minus TransUNet-style it
-is -0.012 [-0.043, 0.021]. Both intervals contain zero, so at matched
-parameters FractalTransUNet does not beat either baseline network on these
-dates, and it costs 31 % more FLOPs than TransUNet-style. TransUNet-style
-minus U-Net is -0.005 [-0.030, 0.014].
+**No evidence of a gain from the fractal encoder at this recipe.**
+Differences in pooled test IoU, with the 95 % location bootstrap interval and
+the seed-level t interval:
 
-**The networks barely beat a tuned threshold.** U-Net minus the SWIR
-hotspot threshold is +0.040 [0.006, 0.079]; FractalTransUNet minus the
-threshold is +0.024 [-0.022, 0.073]. In area, every network is worse than the
-threshold: all three underestimate the EMS extent on every test date, by
-438 to 656 ha on average across seeds (no run overestimates on any test date, `results/evaluation_seeds/per_run.csv`), while the threshold errs in both
-directions.
+| Comparison | Difference | Bootstrap | t over seeds |
+|---|---|---|---|
+| FractalTransUNet - U-Net | -0.017 | [-0.044, 0.012] | [-0.066, 0.032] |
+| FractalTransUNet - TransUNet-style | -0.012 | [-0.044, 0.021] | [-0.061, 0.038] |
+| TransUNet-style - U-Net | -0.005 | [-0.030, 0.015] | [-0.053, 0.043] |
+| U-Net - SWIR threshold | +0.040 | [-0.003, 0.100] | [0.023, 0.057] |
+| FractalTransUNet - SWIR threshold | +0.024 | [-0.031, 0.085] | [-0.031, 0.078] |
 
-Intervals come from `results/evaluation_seeds/seed_bootstrap.json`: 2000
-resamples that draw 64 px tiles with replacement within each test date, the
-same draw for every run of both methods, and draw each method's seeds with
-replacement; NumPy `default_rng(0)`. Spatial autocorrelation between
-neighbouring tiles and only three seeds make these intervals descriptive.
+Every interval between networks contains zero, and differences under about
+0.05 IoU cannot be resolved with three seeds. The fractal model also costs
+31 % more FLOPs than TransUNet-style. The recipe may hide a gain: training
+stops at 35 epochs, seven of the nine runs reach their best validation IoU
+by epoch 13 while fractal seed 2 peaks at epoch 34, and the fractal encoder
+trains under heavy drop-path (local 0.15, global 0.5), which may need a
+longer schedule than the plain encoders.
+
+**Networks and the tuned threshold cannot be separated.** U-Net beats the
+SWIR hotspot threshold by 0.040 in pooled IoU, but the bootstrap interval,
+which also resamples tile locations, contains zero. The t interval excludes
+zero, but it holds the test pixels fixed and counts only seed variation:
+against the deterministic threshold it is a one-sample interval over three
+U-Net seeds (2 degrees of freedom). The order also depends on the aggregation. With every test date
+weighted equally the threshold leads, 0.251 against 0.241, 0.235 and 0.225,
+and it beats every network on 2021-11-29 and 2021-12-04. In area, every
+network is worse than the threshold: all three underestimate the EMS extent
+on every test date, by 438 to 656 ha on average across seeds (no run
+overestimates on any test date, `results/evaluation_seeds/per_run.csv`),
+while the threshold errs in both directions.
+
+Intervals come from `results/evaluation_seeds/seed_bootstrap.json`. The
+bootstrap uses 2000 resamples. Each draws the 306 tile locations (64 px, an
+18 x 17 grid) with replacement once and applies that draw to every test date
+and to every run of both methods, then draws each method's seeds with
+replacement; NumPy `default_rng(0)`. The t interval is Welch's over the
+per-seed pooled IoUs (2.4 to 4.0 degrees of freedom between networks).
+Neighbouring locations are still correlated and three seeds are few, so both
+intervals are descriptive. An earlier version drew tiles independently per
+date, treating the four appearances of one location as independent; it gave
+U-Net minus threshold [0.006, 0.079].
 
 The best validation IoU (2021-11-19) of the nine runs lies between 0.54 and
 0.61 (`results/runs/*/summary.json`), against 0.23 to 0.27 pooled on the test
