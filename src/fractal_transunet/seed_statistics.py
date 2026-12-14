@@ -64,7 +64,8 @@ class SeedComparison:
 
     `low` and `high` are the percentile interval of the location-and-seed
     bootstrap; `t_low`, `t_high` and `t_df` the Welch t interval over the
-    per-seed pooled IoUs (see `seed_t_interval`).
+    per-seed pooled IoUs (see `seed_t_interval`), `None` when both methods
+    have a single run.
     """
 
     a: str
@@ -75,9 +76,9 @@ class SeedComparison:
     low: float
     high: float
     resamples: int
-    t_low: float
-    t_high: float
-    t_df: float
+    t_low: float | None
+    t_high: float | None
+    t_df: float | None
 
 
 def mean_std(values: Sequence[float]) -> tuple[float, float | None]:
@@ -262,7 +263,8 @@ def compare_seeds(
     low, high = np.quantile(differences, [tail, 1 - tail])
     iou_a = [pooled_iou(run) for run in runs_a]
     iou_b = [pooled_iou(run) for run in runs_b]
-    t_low, t_high, t_df = seed_t_interval(iou_a, iou_b)
+    single_runs = len(iou_a) == len(iou_b) == 1
+    t_low, t_high, t_df = (None, None, None) if single_runs else seed_t_interval(iou_a, iou_b)
     return SeedComparison(
         a=pair[0],
         b=pair[1],

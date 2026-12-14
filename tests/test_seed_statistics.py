@@ -132,6 +132,15 @@ def test_interval_brackets_a_clear_difference():
     assert (result.runs_a, result.runs_b, result.resamples) == (3, 3, 500)
 
 
+def test_single_runs_get_a_bootstrap_but_no_t_interval():
+    rng = np.random.default_rng(5)
+    result = compare_seeds(
+        ("a", "b"), [random_run(rng)], [random_run(rng)], 50, np.random.default_rng(0)
+    )
+    assert result.low <= result.high
+    assert (result.t_low, result.t_high, result.t_df) == (None, None, None)
+
+
 def test_runs_on_different_tiles_are_rejected():
     rng = np.random.default_rng(0)
     with pytest.raises(ValueError, match="same dates and tiles"):
