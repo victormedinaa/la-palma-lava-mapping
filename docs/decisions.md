@@ -142,25 +142,39 @@ all record it and two seeds never share a directory. Headline configs use
 seed 1; seeds 2 and 3 are extra runs scored by `configs/evaluate_seeds.yaml`.
 Consequence: no copy of the training configs per seed.
 
-## Seed statistics and the seed-and-tile bootstrap
+## Seed statistics: location bootstrap and t interval
 
-Context: three seeds per model, four test dates, 64 px tiles that share one
-EMS reference across methods. Options for the interval on the pooled IoU
-difference: tiles only, one seed at a time; seeds only (three values per
-model); or both stages together. Choice: `lava evaluate-seeds`
-(`fractal_transunet.seed_statistics`) reports mean and sample std (ddof 1)
-of IoU, F1, signed and absolute area error per test date and pooled, and a
-two-stage bootstrap of the seed-mean pooled IoU difference. Each of 2000
-resamples draws tiles with replacement within each test date, applies the
-same draw to every run of both methods (paired on the reference pixels), then
-draws each method's runs with replacement, independently for the two
-methods, because seed k of two architectures shares only the data order. The
-generator is `numpy.random.default_rng(seed)` with `seed: 0` in
-`configs/evaluate_seeds.yaml`; one generator serves the comparisons in config
-order, so the file is reproducible bit for bit. Interval: 2.5 and 97.5
-percentiles. Consequence: the interval carries both seed and tile variation;
-with three seeds the seed stage has few distinct draws, and neighbouring tiles
-are correlated, so it is descriptive.
+Context: three seeds per model, four test dates that cover the same 306 tile
+locations (64 px, an 18 x 17 grid), one EMS reference per date shared across
+methods. Options for the interval on the pooled IoU difference: tiles only,
+one seed at a time; seeds only (three values per model); or both stages
+together. Choice: `lava evaluate-seeds` (`fractal_transunet.seed_statistics`)
+reports mean and sample std (ddof 1) of IoU, F1, signed and absolute area
+error per test date, pooled, and as the equal-weight mean over test dates,
+and two intervals on the seed-mean pooled IoU difference.
+
+- A two-stage bootstrap. Each of 2000 resamples draws tile locations with
+  replacement once and applies the draw to every test date and to every run
+  of both methods (a cluster bootstrap by location, paired on the reference
+  pixels), then draws each method's runs with replacement, independently for
+  the two methods. Interval: 2.5 and 97.5 percentiles.
+- A Welch t interval over the per-seed pooled IoUs. Against a method with
+  one run (a deterministic threshold) it reduces to the one-sample interval
+  with n - 1 degrees of freedom; between two single-run methods it is left
+  out.
+
+Seeds are drawn independently rather than paired by seed index. Pairing is
+valid here, since data order and augmentation depend on the run seed alone,
+and would give narrower intervals; the independent draw is the conservative
+choice. The first version drew tiles independently within each date, which
+treated the four appearances of one location as independent draws and gave
+U-Net minus threshold [0.006, 0.079] against [-0.003, 0.100] now. A plug-in
+bootstrap over three seeds also understates seed variance, hence the t
+interval next to it. The generator is `numpy.random.default_rng(seed)` with
+`seed: 0` in `configs/evaluate_seeds.yaml`; one generator serves the
+comparisons in config order, so the file is reproducible bit for bit.
+Consequence: neighbouring locations are still correlated and three seeds
+give 2 to 4 degrees of freedom, so both intervals are descriptive.
 
 ## Provenance records the tracked-tree state
 
