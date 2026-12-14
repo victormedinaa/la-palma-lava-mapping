@@ -203,9 +203,18 @@ uv run lava train --config configs/train/unet.yaml --resume results/runs/unet_se
 
 continues an interrupted run (add the same `--seed` for seeds 2 and 3).
 Training is seeded (Python, PyTorch, and a per-item NumPy generator for
-augmentation), but it is not bitwise reproducible here: an interrupted first
-attempt at U-Net seed 1 logged a different epoch-1 loss (1.3722 against
-1.3718) from the run kept.
+augmentation), but the seed does not pin the outcome. On 2026-12-12 the
+U-Net and TransUNet-style seed-1 runs completed at commit fa30682 with best
+validation IoU 0.658 (epoch 11) and 0.614 (epoch 3); the fractal seed-1 run
+of that chain stopped after epoch 9. On 2026-12-14 all three were rerun at
+the same commit, seed and config, and the reruns overwrote the first runs:
+U-Net reached 0.608 (epoch 5) and TransUNet-style 0.590 (epoch 10). Only the
+reruns are committed; the first runs survive as lines in my training log.
+The runs already differ at epoch 1 (loss 1.3722 against 1.3718). A 0.05
+swing in validation IoU from one commit, seed and config is larger than every
+architecture difference in "Results". I have not tried
+`torch.use_deterministic_algorithms(True)` with a fixed thread count, and the
+thread count of the 2026-12-12 runs was not recorded.
 
 ## How this differs from existing work
 
@@ -239,8 +248,11 @@ tuned thresholds with their size and CPU latency.
 ## Limitations
 
 - One eruption, one tile, four test dates. Per-date numbers are descriptive;
-  the tile bootstrap ignores spatial autocorrelation, so its intervals are
-  too narrow.
+  the location bootstrap ignores correlation between neighbouring locations,
+  so its intervals are still too narrow.
+- Training is not reproducible from the seed: reruns at the same commit,
+  seed and config moved best validation IoU by up to 0.05 (see
+  "Reproduce"), more than any architecture difference reported here.
 - EMS is a reference, not ground truth. It was drawn from SAR and very high
   resolution optical images at other times of day; disagreements can be label
   error or timing.
