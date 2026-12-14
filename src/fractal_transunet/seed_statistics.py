@@ -1,4 +1,4 @@
-"""Statistics across training seeds: per-run scores, mean and std, and a location bootstrap.
+"""Statistics across training seeds: per-run scores, mean and std, and two intervals across seeds.
 
 Every function here is pure; the only randomness comes from the
 `numpy.random.Generator` passed in.
@@ -9,6 +9,7 @@ from dataclasses import dataclass
 
 import numpy as np
 from numpy.typing import NDArray
+from scipy import stats
 
 from fractal_transunet.evaluate import DateScore
 from fractal_transunet.metrics import Counts, f1, iou
@@ -59,7 +60,12 @@ class SeedSummary:
 
 @dataclass(frozen=True)
 class SeedComparison:
-    """Observed difference `a - b` of seed-mean pooled test IoU and its percentile interval."""
+    """Observed difference `a - b` of seed-mean pooled test IoU and two 95 % intervals.
+
+    `low` and `high` are the percentile interval of the location-and-seed
+    bootstrap; `t_low`, `t_high` and `t_df` the Welch t interval over the
+    per-seed pooled IoUs (see `seed_t_interval`).
+    """
 
     a: str
     b: str
@@ -69,6 +75,9 @@ class SeedComparison:
     low: float
     high: float
     resamples: int
+    t_low: float
+    t_high: float
+    t_df: float
 
 
 def mean_std(values: Sequence[float]) -> tuple[float, float | None]:
@@ -209,6 +218,32 @@ def pooled_iou(run: RunTiles) -> float:
     return iou(Counts(tp, fp, fn))
 
 
+def seed_t_interval(a: Sequence[float], b: Sequence[float]) -> tuple[float, float, float]:
+    """Welch t 95 % interval of `mean(a) - mean(b)` and its degrees of freedom.
+
+    `a` and `b` hold one pooled IoU per seed. A method with a single run
+    (a deterministic threshold) contributes no variance, so against it the
+    interval reduces to the one-sample t interval of the other method with
+    `n - 1` degrees of freedom. Welch-Satterthwaite degrees of freedom
+    otherwise.
+
+    Raises
+    ------
+    ValueError
+        If neither method has two runs.
+    """
+    variances = [(np.var(x, ddof=1) / len(x), len(x) - 1) for x in (a, b) if len(x) > 1]
+    if not variances:
+        raise ValueError("a t interval needs at least two runs of one method")
+    difference = float(np.mean(a) - np.mean(b))
+    se_squared = sum(v for v, _ in variances)
+    if se_squared == 0:
+        return difference, difference, float("inf")
+    df = se_squared**2 / sum(v**2 / dof for v, dof in variances)
+    half_width = float(stats.t.ppf(1 - (1 - CONFIDENCE) / 2, df)) * float(np.sqrt(se_squared))
+    return difference - half_width, difference + half_width, float(df)
+
+
 def compare_seeds(
     pair: tuple[str, str],
     runs_a: Sequence[RunTiles],
@@ -216,16 +251,18 @@ def compare_seeds(
     resamples: int,
     rng: np.random.Generator,
 ) -> SeedComparison:
-    """Observed difference and percentile 95 % interval from `seed_tile_differences`.
+    """Observed difference, bootstrap percentile interval and seed-level t interval.
 
     Neighbouring locations are spatially correlated and three seeds give few
-    distinct seed draws, so read the interval as descriptive.
+    distinct seed draws, so read the bootstrap interval as descriptive; the
+    t interval uses the seed variation alone.
     """
     differences = seed_tile_differences(runs_a, runs_b, resamples, rng)
     tail = (1 - CONFIDENCE) / 2
     low, high = np.quantile(differences, [tail, 1 - tail])
     iou_a = [pooled_iou(run) for run in runs_a]
     iou_b = [pooled_iou(run) for run in runs_b]
+    t_low, t_high, t_df = seed_t_interval(iou_a, iou_b)
     return SeedComparison(
         a=pair[0],
         b=pair[1],
@@ -235,4 +272,7 @@ def compare_seeds(
         low=float(low),
         high=float(high),
         resamples=resamples,
+        t_low=t_low,
+        t_high=t_high,
+        t_df=t_df,
     )

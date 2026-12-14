@@ -1,6 +1,7 @@
 import numpy as np
 import pytest
 from pydantic import ValidationError
+from scipy import stats
 
 from fractal_transunet.config import SeedEvaluateConfig
 from fractal_transunet.evaluate import DateScore
@@ -13,6 +14,7 @@ from fractal_transunet.seed_statistics import (
     mean_std,
     resampled_pooled_iou,
     run_scores,
+    seed_t_interval,
     seed_tile_differences,
     summarise_seeds,
 )
@@ -126,6 +128,7 @@ def test_interval_brackets_a_clear_difference():
     better = [[t * np.array([3, 1, 1]) for t in run] for run in worse]
     result = compare_seeds(("a", "b"), better, worse, 500, np.random.default_rng(0))
     assert 0 < result.low <= result.observed <= result.high
+    assert result.t_low <= result.observed <= result.t_high
     assert (result.runs_a, result.runs_b, result.resamples) == (3, 3, 500)
 
 
@@ -141,6 +144,24 @@ def test_dates_on_different_tile_grids_are_rejected():
     run = random_run(np.random.default_rng(0), (12, 8))
     with pytest.raises(ValueError, match="same tile locations"):
         seed_tile_differences([run], [run], 10, np.random.default_rng(0))
+
+
+def test_welch_interval_matches_scipy():
+    a, b = [0.25, 0.27, 0.26], [0.22, 0.27, 0.24]
+    low, high, df = seed_t_interval(a, b)
+    reference = stats.ttest_ind(a, b, equal_var=False)
+    expected = reference.confidence_interval(0.95)
+    assert (low, high) == pytest.approx((expected.low, expected.high))
+    assert df == pytest.approx(reference.df)
+
+
+def test_t_interval_against_a_single_run_is_one_sample_by_hand():
+    low, high, df = seed_t_interval([1.0, 2.0, 3.0], [0.5])
+    half_width = 4.302653 / np.sqrt(3)
+    assert df == pytest.approx(2.0)
+    assert (low, high) == pytest.approx((1.5 - half_width, 1.5 + half_width), rel=1e-6)
+    with pytest.raises(ValueError, match="at least two runs"):
+        seed_t_interval([0.3], [0.2])
 
 
 def test_config_rejects_comparisons_of_unknown_methods(tmp_path):
