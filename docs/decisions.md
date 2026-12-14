@@ -105,6 +105,17 @@ the fractal model is narrower. Widths 22, 21 and 18 match parameters within
 1.1 % (912k, 920k, 922k). FLOPs are not matched: 0.55, 0.48 and 0.64 GFLOPs
 per 64 x 64 patch (FlopCounterMode, multiply-add = 2 FLOPs).
 
+## Training budget
+
+Context: the brief targets under 3 h on a laptop CPU for the threshold and
+the three models at the headline seed, and under 2 h per model. With two
+threads one epoch plus validation took 65, 86 and 110 s
+(U-Net, TransUNet-style, fractal), so 35 epochs cost at most about 2.5 h.
+Choice: `max_epochs: 35` and early stopping after 8 epochs without a better
+validation IoU, the same for every model. Consequence: fractal seed 2 peaked at
+epoch 34, so the cap may undertrain the fractal model; the README names it
+as a confounder of the architecture comparison.
+
 ## Transformer positions
 
 Fixed 2-D sine-cosine positions instead of learned ones, so one model runs
