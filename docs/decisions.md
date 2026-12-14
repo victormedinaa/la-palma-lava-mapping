@@ -82,12 +82,14 @@ class 10 (thin cirrus) against 0.17 % of other pixels
 (`results/scl_census/scl_in_lava_2021-09-30.csv`). The rest of the lava is
 mostly class 2 (dark area, 37.7 %) and 5 (not vegetated, 10.9 %). Options:
 mask the usual cloud classes (3, 8, 9, 10), or only no-data, saturated and
-medium or high cloud (0, 1, 8, 9). Choice: the latter; cloud shadow is kept
-as well because dark fresh lava is easily confused with shadow. A scene is kept when at most 55 % of the window is
-masked; masked pixels are excluded from training loss and from every metric.
-Consequence: 12 dates pair with a label, against 4 with a 25 % limit and
-the usual mask. Thin plume stays in the data; it is visible over the vent on
-2021-10-30 (a training date) and is not masked.
+medium or high cloud (0, 1, 8, 9). Choice: the latter. Class 10 stays
+unmasked because masking it would remove the flow. Class 3 (cloud shadow)
+covers no lava pixel in the census and 1.5 % of other pixels; I leave it
+unmasked as well and have not measured the effect of masking it. A scene is
+kept when at most 55 % of the window is masked; masked pixels are excluded
+from training loss and from every metric. Consequence: 12 dates pair with a
+label (`data/manifest.json`). Thin plume stays in the data; it is visible
+over the vent on 2021-10-30 (a training date) and is not masked.
 
 ## Pairing and split
 

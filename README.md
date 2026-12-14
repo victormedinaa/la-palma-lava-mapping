@@ -259,17 +259,17 @@ tuned thresholds with their size and CPU latency.
 
 - **Darkening index.** Tuned on the training dates, its best threshold is
   -0.90, which labels almost every pixel as lava (train IoU 0.05, the lava
-  fraction). On 2021-10-15 the median darkening is 0.32 inside the EMS lava
-  and 0.46 outside: tephra fall, and possibly seasonal change, darkened the
-  surroundings more than the flow, and hot lava brightens SWIR, which
-  pushes the index the wrong way. EMS maps tephra as a separate "Ash fall" class.
+  fraction). I have not measured why the index fails to separate the flow.
 - **Fractal encoder.** At matched parameters it scores lowest of the three
-  networks in pooled IoU (0.247 ± 0.022 over 3 seeds) and its difference from
-  U-Net has an interval containing zero (see "Results"); I found no setting in
-  this study where it helps.
-- **Standard SCL cloud mask.** Masking thin cirrus and shadow removed the
-  active flow itself (45.0 % of the lava on 2021-09-30, see "Data") and left
-  4 usable dates; see `docs/decisions.md`.
+  networks in pooled IoU (0.247 ± 0.022 over 3 seeds), and every interval on
+  its difference from the other networks contains zero (see "Results"). At
+  this recipe and budget I find no evidence of a gain; differences under
+  about 0.05 IoU cannot be resolved with three seeds, and the 35-epoch cap,
+  early best epochs and heavy drop-path are possible confounders.
+- **Standard SCL cloud mask.** Masking thin cirrus (class 10) would remove
+  much of the active flow itself: 45.0 % of the EMS lava pixels on
+  2021-09-30 are class 10, while cloud shadow (class 3) covers none of them
+  (`results/scl_census/scl_in_lava_2021-09-30.csv`, see "Data").
 
 ## Limitations
 
