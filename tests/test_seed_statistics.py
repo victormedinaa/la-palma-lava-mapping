@@ -7,8 +7,10 @@ from fractal_transunet.config import SeedEvaluateConfig
 from fractal_transunet.evaluate import DateScore
 from fractal_transunet.metrics import Counts
 from fractal_transunet.seed_statistics import (
+    DATE_MEAN,
     POOLED,
     compare_seeds,
+    date_mean_scores,
     iou_of_counts,
     location_weights,
     mean_std,
@@ -51,6 +53,26 @@ def test_run_scores_pool_counts_and_average_area_errors():
     assert pooled.area_error_ha == pytest.approx(10.0)
     assert pooled.abs_area_error_ha == pytest.approx(20.0)
     assert scores[0].abs_area_error_ha == 10.0
+
+
+def test_date_mean_weighs_every_test_date_equally():
+    first = run_scores(
+        "unet",
+        "s1",
+        [date_score("d1", 0.2, 0.3, -10.0), date_score("d2", 0.6, 0.5, 30.0)],
+        Counts(1, 0, 99),
+    )
+    second = run_scores("fractal", "s1", [date_score("d1", 0.4, 0.4, 0.0)], Counts(1, 0, 0))
+    means = date_mean_scores([*first, *second])
+    assert [(s.method, s.run, s.scope) for s in means] == [
+        ("unet", "s1", DATE_MEAN),
+        ("fractal", "s1", DATE_MEAN),
+    ]
+    assert means[0].iou == pytest.approx(0.4)
+    assert means[0].f1 == pytest.approx(0.4)
+    assert means[0].area_error_ha == pytest.approx(10.0)
+    assert means[0].abs_area_error_ha == pytest.approx(20.0)
+    assert means[1].iou == pytest.approx(0.4)
 
 
 def test_summary_groups_runs_by_method_and_scope():
