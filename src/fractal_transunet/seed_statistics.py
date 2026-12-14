@@ -1,0 +1,243 @@
+"""Statistics across training seeds: per-run scores, mean and std, and a seed-and-tile bootstrap.
+
+Every function here is pure; the only randomness comes from the
+`numpy.random.Generator` passed in.
+"""
+
+from collections.abc import Sequence
+from dataclasses import dataclass
+
+import numpy as np
+from numpy.typing import NDArray
+
+from fractal_transunet.evaluate import DateScore
+from fractal_transunet.metrics import Counts, f1, iou
+
+POOLED = "pooled"
+CONFIDENCE = 0.95
+
+RunTiles = Sequence[NDArray[np.int64]]
+
+
+@dataclass(frozen=True)
+class RunScore:
+    """One run of one method on one scope: a test date, or `pooled` over the test dates.
+
+    For `pooled`, IoU and F1 come from counts summed over the test dates, and
+    the area errors are the mean over test dates of the signed and absolute
+    per-date errors, in hectares.
+    """
+
+    method: str
+    run: str
+    scope: str
+    iou: float
+    f1: float
+    area_error_ha: float
+    abs_area_error_ha: float
+
+
+@dataclass(frozen=True)
+class SeedSummary:
+    """Mean and sample standard deviation (ddof 1) across the runs of one method and scope.
+
+    A standard deviation is `None` when the method has a single run.
+    """
+
+    method: str
+    scope: str
+    runs: int
+    iou_mean: float
+    iou_std: float | None
+    f1_mean: float
+    f1_std: float | None
+    area_error_ha_mean: float
+    area_error_ha_std: float | None
+    abs_area_error_ha_mean: float
+    abs_area_error_ha_std: float | None
+
+
+@dataclass(frozen=True)
+class SeedBootstrap:
+    """Observed difference `a - b` of seed-mean pooled test IoU and its percentile interval."""
+
+    a: str
+    b: str
+    runs_a: int
+    runs_b: int
+    observed: float
+    low: float
+    high: float
+    resamples: int
+
+
+def mean_std(values: Sequence[float]) -> tuple[float, float | None]:
+    """Mean and sample standard deviation (ddof 1); the std is `None` for one value.
+
+    Raises
+    ------
+    ValueError
+        If `values` is empty.
+    """
+    if not values:
+        raise ValueError("no values to summarise")
+    array = np.asarray(values, dtype=np.float64)
+    std = float(array.std(ddof=1)) if len(array) > 1 else None
+    return float(array.mean()), std
+
+
+def run_scores(
+    method: str, run: str, test_dates: Sequence[DateScore], pooled: Counts
+) -> list[RunScore]:
+    """Per-test-date scores of one run followed by its pooled score."""
+    per_date = [
+        RunScore(method, run, s.date, s.iou, s.f1, s.area_error_ha, abs(s.area_error_ha))
+        for s in test_dates
+    ]
+    pooled_score = RunScore(
+        method,
+        run,
+        POOLED,
+        iou(pooled),
+        f1(pooled),
+        float(np.mean([s.area_error_ha for s in per_date])),
+        float(np.mean([s.abs_area_error_ha for s in per_date])),
+    )
+    return [*per_date, pooled_score]
+
+
+def _summary(method: str, scope: str, group: Sequence[RunScore]) -> SeedSummary:
+    iou_stats = mean_std([s.iou for s in group])
+    f1_stats = mean_std([s.f1 for s in group])
+    error = mean_std([s.area_error_ha for s in group])
+    abs_error = mean_std([s.abs_area_error_ha for s in group])
+    return SeedSummary(method, scope, len(group), *iou_stats, *f1_stats, *error, *abs_error)
+
+
+def summarise_seeds(scores: Sequence[RunScore]) -> list[SeedSummary]:
+    """Group run scores by `(method, scope)` in first-seen order and summarise each group."""
+    groups: dict[tuple[str, str], list[RunScore]] = {}
+    for score in scores:
+        groups.setdefault((score.method, score.scope), []).append(score)
+    return [_summary(method, scope, group) for (method, scope), group in groups.items()]
+
+
+def iou_of_counts(counts: NDArray[np.float64]) -> NDArray[np.float64]:
+    """IoU along the last axis of `(..., 3)` `(tp, fp, fn)` counts; 1 where the union is empty."""
+    tp = counts[..., 0]
+    union = counts.sum(axis=-1)
+    return np.divide(tp, union, out=np.ones_like(tp), where=union > 0)
+
+
+def tile_weights(
+    tiles_per_date: Sequence[int], resamples: int, rng: np.random.Generator
+) -> list[NDArray[np.float64]]:
+    """How often each tile is drawn in each resample, shape `(resamples, n_tiles)` per date.
+
+    Each resample draws `n_tiles` tiles with replacement within each date.
+    """
+    weights = []
+    for n_tiles in tiles_per_date:
+        draws = rng.integers(n_tiles, size=(resamples, n_tiles))
+        rows = np.repeat(np.arange(resamples), n_tiles)
+        counts = np.zeros((resamples, n_tiles))
+        np.add.at(counts, (rows, draws.ravel()), 1.0)
+        weights.append(counts)
+    return weights
+
+
+def resampled_pooled_iou(
+    tiles: RunTiles, weights: Sequence[NDArray[np.float64]]
+) -> NDArray[np.float64]:
+    """Pooled IoU of one run in every resample, shape `(resamples,)`.
+
+    `tiles[d]` is the `(n_tiles, 3)` count array of test date `d` and
+    `weights[d]` the matching `(resamples, n_tiles)` draw counts.
+    """
+    summed = sum(w @ t.astype(np.float64) for w, t in zip(weights, tiles, strict=True))
+    return iou_of_counts(np.asarray(summed))
+
+
+def _check_paired(runs: Sequence[RunTiles]) -> list[int]:
+    if not runs:
+        raise ValueError("a method needs at least one run")
+    shapes = {tuple(t.shape for t in run) for run in runs}
+    if len(shapes) != 1:
+        raise ValueError(f"runs do not share the same dates and tiles: {sorted(shapes)}")
+    return [len(t) for t in runs[0]]
+
+
+def _seed_means(
+    iou_by_run: NDArray[np.float64], resamples: int, rng: np.random.Generator
+) -> NDArray[np.float64]:
+    n_runs = iou_by_run.shape[0]
+    picks = rng.integers(n_runs, size=(resamples, n_runs))
+    return np.take_along_axis(iou_by_run.T, picks, axis=1).mean(axis=1)
+
+
+def seed_tile_differences(
+    runs_a: Sequence[RunTiles],
+    runs_b: Sequence[RunTiles],
+    resamples: int,
+    rng: np.random.Generator,
+) -> NDArray[np.float64]:
+    """Bootstrap distribution of `mean_seed IoU(a) - mean_seed IoU(b)`, shape `(resamples,)`.
+
+    Two-stage resampling. Tiles: within each test date, tiles are drawn with
+    replacement, and the same draw is applied to every run of both methods,
+    so the comparison stays paired on the reference pixels. Seeds: each
+    method's runs are drawn with replacement, independently for `a` and `b`,
+    because seed `k` of two architectures shares the data order but not the
+    weights. The statistic is the mean over drawn runs of each run's pooled
+    test IoU.
+
+    Raises
+    ------
+    ValueError
+        If a method has no run, or the runs do not share dates and tiles.
+    """
+    tiles_per_date = _check_paired([*runs_a, *runs_b])
+    weights = tile_weights(tiles_per_date, resamples, rng)
+    iou_a = np.stack([resampled_pooled_iou(run, weights) for run in runs_a])
+    iou_b = np.stack([resampled_pooled_iou(run, weights) for run in runs_b])
+    return _seed_means(iou_a, resamples, rng) - _seed_means(iou_b, resamples, rng)
+
+
+def observed_difference(runs_a: Sequence[RunTiles], runs_b: Sequence[RunTiles]) -> float:
+    """Mean over runs of pooled test IoU of `a` minus the same for `b`."""
+
+    def pooled_iou(run: RunTiles) -> float:
+        tp, fp, fn = (int(v) for v in np.concatenate(run).sum(axis=0))
+        return iou(Counts(tp, fp, fn))
+
+    def seed_mean(runs: Sequence[RunTiles]) -> float:
+        return float(np.mean([pooled_iou(run) for run in runs]))
+
+    return seed_mean(runs_a) - seed_mean(runs_b)
+
+
+def seed_tile_bootstrap(
+    pair: tuple[str, str],
+    runs_a: Sequence[RunTiles],
+    runs_b: Sequence[RunTiles],
+    resamples: int,
+    rng: np.random.Generator,
+) -> SeedBootstrap:
+    """Observed difference and percentile 95 % interval from `seed_tile_differences`.
+
+    Neighbouring tiles are spatially correlated and three seeds give few
+    distinct seed draws, so read the interval as descriptive.
+    """
+    differences = seed_tile_differences(runs_a, runs_b, resamples, rng)
+    tail = (1 - CONFIDENCE) / 2
+    low, high = np.quantile(differences, [tail, 1 - tail])
+    return SeedBootstrap(
+        a=pair[0],
+        b=pair[1],
+        runs_a=len(runs_a),
+        runs_b=len(runs_b),
+        observed=observed_difference(runs_a, runs_b),
+        low=float(low),
+        high=float(high),
+        resamples=resamples,
+    )

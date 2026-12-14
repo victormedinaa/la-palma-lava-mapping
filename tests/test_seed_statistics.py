@@ -1,0 +1,138 @@
+import numpy as np
+import pytest
+from pydantic import ValidationError
+
+from fractal_transunet.config import SeedEvaluateConfig
+from fractal_transunet.evaluate import DateScore
+from fractal_transunet.metrics import Counts
+from fractal_transunet.seed_statistics import (
+    POOLED,
+    iou_of_counts,
+    mean_std,
+    observed_difference,
+    resampled_pooled_iou,
+    run_scores,
+    seed_tile_bootstrap,
+    seed_tile_differences,
+    summarise_seeds,
+    tile_weights,
+)
+
+
+def date_score(date, iou, f1, error):
+    return DateScore("m", date, "test", 0.0, 1.0, iou, f1, 0.0, 0.0, error, 0.0)
+
+
+def random_run(rng, tiles=(12, 9)):
+    return [rng.integers(0, 40, size=(n, 3)) for n in tiles]
+
+
+def test_mean_and_sample_std_by_hand():
+    mean, std = mean_std([0.2, 0.4, 0.6])
+    assert mean == pytest.approx(0.4)
+    assert std == pytest.approx(0.2)
+    assert mean_std([0.5]) == (0.5, None)
+    with pytest.raises(ValueError, match="no values"):
+        mean_std([])
+
+
+def test_run_scores_pool_counts_and_average_area_errors():
+    scores = run_scores(
+        "unet",
+        "unet_seed1",
+        [date_score("d1", 0.5, 0.6, -10.0), date_score("d2", 0.7, 0.8, 30.0)],
+        Counts(tp=3, fp=1, fn=0),
+    )
+    assert [s.scope for s in scores] == ["d1", "d2", POOLED]
+    pooled = scores[-1]
+    assert pooled.iou == pytest.approx(0.75)
+    assert pooled.f1 == pytest.approx(6 / 7)
+    assert pooled.area_error_ha == pytest.approx(10.0)
+    assert pooled.abs_area_error_ha == pytest.approx(20.0)
+    assert scores[0].abs_area_error_ha == 10.0
+
+
+def test_summary_groups_runs_by_method_and_scope():
+    first = run_scores("unet", "s1", [date_score("d1", 0.2, 0.3, -10.0)], Counts(1, 1, 2))
+    second = run_scores("unet", "s2", [date_score("d1", 0.6, 0.5, 30.0)], Counts(1, 0, 0))
+    summary = {s.scope: s for s in summarise_seeds([*first, *second])}
+    assert summary["d1"].runs == 2
+    assert summary["d1"].iou_mean == pytest.approx(0.4)
+    assert summary["d1"].iou_std == pytest.approx(np.sqrt(0.08))
+    assert summary["d1"].area_error_ha_mean == pytest.approx(10.0)
+    assert summary["d1"].abs_area_error_ha_mean == pytest.approx(20.0)
+    assert summary[POOLED].iou_mean == pytest.approx((0.25 + 1.0) / 2)
+
+
+def test_iou_of_counts_by_hand_and_empty_union():
+    counts = np.array([[1.0, 1.0, 2.0], [0.0, 0.0, 0.0]])
+    assert iou_of_counts(counts).tolist() == [0.25, 1.0]
+
+
+def test_resampled_pooled_iou_applies_draw_counts_by_hand():
+    tiles = [np.array([[1, 0, 0], [0, 1, 1]])]
+    weights = [np.array([[2.0, 0.0], [0.0, 2.0], [1.0, 1.0]])]
+    assert resampled_pooled_iou(tiles, weights) == pytest.approx([1.0, 0.0, 1 / 3])
+
+
+def test_tile_weights_draw_every_tile_count_once_per_resample():
+    weights = tile_weights([5, 3], 50, np.random.default_rng(0))
+    assert [w.shape for w in weights] == [(50, 5), (50, 3)]
+    assert np.all(weights[0].sum(axis=1) == 5)
+    assert np.all(weights[1].sum(axis=1) == 3)
+
+
+def test_bootstrap_is_deterministic_under_a_fixed_seed():
+    rng = np.random.default_rng(3)
+    runs_a = [random_run(rng) for _ in range(3)]
+    runs_b = [random_run(rng) for _ in range(3)]
+    first = seed_tile_differences(runs_a, runs_b, 300, np.random.default_rng(7))
+    again = seed_tile_differences(runs_a, runs_b, 300, np.random.default_rng(7))
+    other = seed_tile_differences(runs_a, runs_b, 300, np.random.default_rng(8))
+    np.testing.assert_array_equal(first, again)
+    assert not np.array_equal(first, other)
+
+
+def test_tile_pairing_is_preserved_across_methods():
+    run = random_run(np.random.default_rng(0))
+    differences = seed_tile_differences([run], [run], 500, np.random.default_rng(1))
+    assert np.all(differences == 0.0)
+    copies = seed_tile_differences([run] * 3, [run] * 2, 500, np.random.default_rng(1))
+    np.testing.assert_allclose(copies, 0.0, atol=1e-12)
+
+
+def test_seed_resampling_draws_whole_runs():
+    perfect = [np.array([[4, 0, 0]])]
+    missed = [np.array([[0, 0, 4]])]
+    half = [np.array([[2, 1, 1]])]
+    differences = seed_tile_differences([perfect, missed], [half], 400, np.random.default_rng(2))
+    assert set(np.round(differences, 6)) == {-0.5, 0.0, 0.5}
+    assert observed_difference([perfect, missed], [half]) == pytest.approx(0.0)
+
+
+def test_interval_brackets_a_clear_difference():
+    rng = np.random.default_rng(4)
+    worse = [random_run(rng) for _ in range(3)]
+    better = [[t * np.array([3, 1, 1]) for t in run] for run in worse]
+    result = seed_tile_bootstrap(("a", "b"), better, worse, 500, np.random.default_rng(0))
+    assert 0 < result.low <= result.observed <= result.high
+    assert (result.runs_a, result.runs_b, result.resamples) == (3, 3, 500)
+
+
+def test_runs_on_different_tiles_are_rejected():
+    rng = np.random.default_rng(0)
+    with pytest.raises(ValueError, match="same dates and tiles"):
+        seed_tile_differences(
+            [random_run(rng)], [random_run(rng, (12, 8))], 10, np.random.default_rng(0)
+        )
+
+
+def test_config_rejects_comparisons_of_unknown_methods(tmp_path):
+    with pytest.raises(ValidationError, match="unknown methods"):
+        SeedEvaluateConfig(
+            data_config=tmp_path,
+            runs={"unet": (tmp_path,)},
+            comparisons=(("fractal", "unet"),),
+            output_dir=tmp_path,
+            figures_dir=tmp_path,
+        )
