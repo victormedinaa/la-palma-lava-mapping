@@ -23,9 +23,8 @@ cloud screen kept, against the EMS EMSR546 extent paired with each scene.
 Pooled IoU and F1 sum the confusion counts over the four dates, so dates
 with more lava weigh more; the date-mean IoU averages the four per-date IoUs
 with equal weight. Area error is predicted minus EMS hectares over the same
-pixels, averaged over dates. Model
-cells are mean ± sample standard deviation over 3 seeds (1, 2, 3); the
-thresholds are deterministic.
+pixels, averaged over dates. Model cells are mean ± sample standard deviation
+over 3 seeds (1, 2, 3); the thresholds are deterministic.
 
 | Method | Params | GFLOPs / 64 px patch | Seeds | Pooled IoU | Date-mean IoU | Pooled F1 | Mean abs. area error (ha) | ONNX ms / 64 px patch, 1 thread |
 |---|---|---|---|---|---|---|---|---|
@@ -66,9 +65,10 @@ SWIR hotspot threshold by 0.040 in pooled IoU, but the bootstrap interval,
 which also resamples tile locations, contains zero. The t interval excludes
 zero, but it holds the test pixels fixed and counts only seed variation:
 against the deterministic threshold it is a one-sample interval over three
-U-Net seeds (2 degrees of freedom). The order also depends on the aggregation. With every test date
-weighted equally the threshold leads, 0.251 against 0.241, 0.235 and 0.225,
-and it beats every network on 2021-11-29 and 2021-12-04. In area, every
+U-Net seeds (2 degrees of freedom). The order also depends on the
+aggregation. With every test date weighted equally the threshold leads,
+0.251 against 0.241, 0.235 and 0.225, and it beats every network on
+2021-11-29 and 2021-12-04. In area, every
 network is worse than the threshold: all three underestimate the EMS extent
 on every test date, by 438 to 656 ha on average across seeds (no run
 overestimates on any test date, `results/evaluation_seeds/per_run.csv`),
