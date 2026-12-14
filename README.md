@@ -30,15 +30,21 @@ over 3 seeds (1, 2, 3); the thresholds are deterministic.
 |---|---|---|---|---|---|---|---|---|
 | Threshold, SWIR hotspot index | 0 | n/a | 1 | 0.224 | 0.251 | 0.365 | 365 | n/a |
 | Threshold, NIR-SWIR darkening | 0 | n/a | 1 | 0.104 | 0.112 | 0.189 | 7075 | n/a |
-| U-Net | 912k | 0.55 | 3 | 0.264 ± 0.007 | 0.241 ± 0.007 | 0.418 ± 0.009 | 502 ± 31 | pending |
-| TransUNet-style | 920k | 0.48 | 3 | 0.259 ± 0.022 | 0.235 ± 0.022 | 0.411 ± 0.028 | 536 ± 29 | pending |
-| FractalTransUNet (depth 3) | 922k | 0.64 | 3 | 0.247 ± 0.022 | 0.225 ± 0.023 | 0.396 ± 0.028 | 556 ± 31 | pending |
+| U-Net | 912k | 0.55 | 3 | 0.264 ± 0.007 | 0.241 ± 0.007 | 0.418 ± 0.009 | 502 ± 31 | 5.82 |
+| TransUNet-style | 920k | 0.48 | 3 | 0.259 ± 0.022 | 0.235 ± 0.022 | 0.411 ± 0.028 | 536 ± 29 | 5.95 |
+| FractalTransUNet (depth 3) | 922k | 0.64 | 3 | 0.247 ± 0.022 | 0.225 ± 0.023 | 0.396 ± 0.028 | 556 ± 31 | 9.47 |
 
 Sources: `results/evaluation_seeds/seed_summary.csv` (rows `pooled` and
 `date_mean`, all methods) and `results/complexity/complexity.csv` (size), from
 `uv run lava evaluate-seeds --config configs/evaluate_seeds.yaml`. The ONNX
-column is pending until `lava deploy` is rerun with provenance (see
-"Reproduce").
+column is the median of 50 timed runs after 10 warm-up runs of the seed-1
+checkpoint, from `results/deployment/latency.csv` and `uv run lava deploy
+--config configs/deploy.yaml` at 0ddc418, on an idle x86_64 CPU with 8
+logical cores under WSL2 Linux, onnxruntime 1.32.0
+(`results/deployment/hardware.json`). At 512 px the single-thread medians
+are 356 ms (U-Net), 792 ms (TransUNet-style) and 958 ms (FractalTransUNet).
+The largest absolute logit difference between PyTorch and ONNX Runtime over
+all models and sizes is 3.8e-6, under the 1e-4 tolerance.
 
 **No evidence of a gain from the fractal encoder at this recipe.**
 Differences in pooled test IoU, with the 95 % location bootstrap interval and
@@ -289,8 +295,8 @@ tuned thresholds with their size and CPU latency.
   model; the bootstrap draws from only three runs per method.
 - The study window loses about 150 m on the east to the tile edge and is trimmed to
   whole 64-pixel patches; the flow lies well inside it.
-- ONNX export uses the TorchScript-based exporter at fixed input sizes. Parity
-  and CPU latency for the trained models are pending (no committed result file).
+- ONNX export uses the TorchScript-based exporter at fixed input sizes.
+  Latency comes from one run on one machine, timed on random inputs.
 
 ## References
 
