@@ -13,21 +13,36 @@ from pydantic import BaseModel
 TRACKED_PACKAGES = ("torch", "numpy", "rasterio", "onnxruntime", "pydantic")
 
 
-def git_sha() -> str:
-    """Return the current commit SHA, or `unknown` outside a git checkout."""
+def _git(*args: str, cwd: Path | None) -> str | None:
     try:
-        result = subprocess.run(
-            ["git", "rev-parse", "HEAD"], capture_output=True, text=True, check=True
-        )
+        result = subprocess.run(["git", *args], capture_output=True, text=True, check=True, cwd=cwd)
     except (OSError, subprocess.CalledProcessError):
-        return "unknown"
-    return result.stdout.strip()
+        return None
+    return result.stdout
+
+
+def git_sha(cwd: Path | None = None) -> str:
+    """Return the current commit SHA, or `unknown` outside a git checkout."""
+    output = _git("rev-parse", "HEAD", cwd=cwd)
+    return "unknown" if output is None else output.strip()
+
+
+def tracked_tree_clean(cwd: Path | None = None) -> bool | None:
+    """Whether every tracked file matches HEAD; `None` outside a git checkout.
+
+    Untracked files are ignored on purpose: run outputs sit untracked in the
+    working tree until they are committed, and they do not change the code
+    that produced them.
+    """
+    output = _git("status", "--porcelain", "--untracked-files=no", cwd=cwd)
+    return None if output is None else output.strip() == ""
 
 
 def provenance(seed: int | None) -> dict[str, object]:
-    """Git SHA, seed, Python and package versions, and device facts."""
+    """Git SHA and tracked-tree state, seed, Python and package versions, device facts."""
     return {
         "git_sha": git_sha(),
+        "git_tracked_clean": tracked_tree_clean(),
         "seed": seed,
         "python": platform.python_version(),
         "packages": {name: version(name) for name in TRACKED_PACKAGES},
