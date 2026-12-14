@@ -1,0 +1,13 @@
+Contains modified Copernicus Sentinel data 2021
+Copernicus EMS © 2021 EU, [EMSR546: AOI 01 La Palma: MONIT06]
+Copernicus EMS © 2021 EU, [EMSR546: AOI 01 La Palma: MONIT12]
+Copernicus EMS © 2021 EU, [EMSR546: AOI 01 La Palma: MONIT18]
+Copernicus EMS © 2021 EU, [EMSR546: AOI 01 La Palma: MONIT22]
+Copernicus EMS © 2021 EU, [EMSR546: AOI 01 La Palma: MONIT38]
+Copernicus EMS © 2021 EU, [EMSR546: AOI 01 La Palma: MONIT44]
+Copernicus EMS © 2021 EU, [EMSR546: AOI 01 La Palma: MONIT49]
+Copernicus EMS © 2021 EU, [EMSR546: AOI 01 La Palma: MONIT53]
+Copernicus EMS © 2021 EU, [EMSR546: AOI 01 La Palma: MONIT56]
+Copernicus EMS © 2021 EU, [EMSR546: AOI 01 La Palma: MONIT58]
+Copernicus EMS © 2021 EU, [EMSR546: AOI 01 La Palma: MONIT60]
+Copernicus EMS © 2021 EU, [EMSR546: AOI 01 La Palma: MONIT62]
