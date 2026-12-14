@@ -140,8 +140,42 @@ is seeded and renames the output directory's `_seed<k>` suffix to the new
 seed, so the resolved `config.yaml`, `provenance.json` and `summary.json`
 all record it and two seeds never share a directory. Headline configs use
 seed 1; seeds 2 and 3 are extra runs scored by `configs/evaluate_seeds.yaml`.
-Consequence: no copy of the training configs per seed; evaluation lists each
-seed as its own method and does not average.
+Consequence: no copy of the training configs per seed.
+
+## Seed statistics and the seed-and-tile bootstrap
+
+Context: three seeds per model, four test dates, 64 px tiles that share one
+EMS reference across methods. Options for the interval on the pooled IoU
+difference: tiles only, one seed at a time; seeds only (three values per
+model); or both stages together. Choice: `lava evaluate-seeds`
+(`fractal_transunet.seed_statistics`) reports mean and sample std (ddof 1)
+of IoU, F1, signed and absolute area error per test date and pooled, and a
+two-stage bootstrap of the seed-mean pooled IoU difference. Each of 2000
+resamples draws tiles with replacement within each test date, applies the
+same draw to every run of both methods (paired on the reference pixels), then
+draws each method's runs with replacement, independently for the two
+methods, because seed k of two architectures shares only the data order. The
+generator is `numpy.random.default_rng(seed)` with `seed: 0` in
+`configs/evaluate_seeds.yaml`; one generator serves the comparisons in config
+order, so the file is reproducible bit for bit. Interval: 2.5 and 97.5
+percentiles. Consequence: the interval carries both seed and tile variation;
+with three seeds the seed stage has few distinct draws, and neighbouring tiles
+are correlated, so it is descriptive.
+
+## Provenance records the tracked-tree state
+
+Context: a SHA alone does not show that outputs came from committed code.
+Choice: `provenance.json` adds `git_tracked_clean` from
+`git status --porcelain --untracked-files=no`. Untracked files are ignored
+because run outputs sit untracked until committed. `lava deploy` now writes
+`config.yaml` and `provenance.json` as well. Consequence: run records made
+before this change (the nine training runs at fa30682) lack the flag.
+
+## Test-date grid at 90 dpi
+
+At 150 dpi the eight-column grid PNG was about 1 MB, over the 500 kB
+`check-added-large-files` limit. Choice: 90 dpi for the grid only (about
+400 kB); the other figures keep 150 dpi.
 
 ## mypy
 
