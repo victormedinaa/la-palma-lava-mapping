@@ -1,0 +1,6 @@
+method,test_dates,pooled_iou,pooled_f1,mean_date_iou,mean_date_f1,mean_area_error_ha,mean_abs_area_error_ha
+index_nhi_swir,4,0.2236,0.3654,0.2511,0.3867,12.64,365.22
+index_darkening,4,0.1041,0.1886,0.112,0.1999,7074.63,7074.63
+unet,4,0.2576,0.4097,0.2333,0.3622,-520.25,520.25
+transunet,4,0.2341,0.3794,0.2096,0.3296,-567.88,567.88
+fractal,4,0.2286,0.3721,0.2064,0.3267,-581.41,581.41
