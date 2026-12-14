@@ -20,6 +20,7 @@ from fractal_transunet.seed_statistics import (
     SeedComparison,
     SeedSummary,
     compare_seeds,
+    date_mean_scores,
     run_scores,
     summarise_seeds,
 )
@@ -69,7 +70,7 @@ def evaluate_seeds(config: SeedEvaluateConfig) -> list[SeedSummary]:
         load_manifest(load_data_config(config.data_config).manifest_path), config.output_dir
     )
     scores, run_tiles = score_runs(config)
-    summary = summarise_seeds(scores)
+    summary = summarise_seeds([*scores, *date_mean_scores(scores)])
     rng = np.random.default_rng(config.seed)
     comparisons: list[SeedComparison] = [
         compare_seeds((a, b), run_tiles[a], run_tiles[b], config.bootstrap_resamples, rng)

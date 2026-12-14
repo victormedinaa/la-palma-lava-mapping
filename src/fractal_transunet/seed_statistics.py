@@ -15,6 +15,7 @@ from fractal_transunet.evaluate import DateScore
 from fractal_transunet.metrics import Counts, f1, iou
 
 POOLED = "pooled"
+DATE_MEAN = "date_mean"
 CONFIDENCE = 0.95
 
 RunTiles = Sequence[NDArray[np.int64]]
@@ -22,11 +23,12 @@ RunTiles = Sequence[NDArray[np.int64]]
 
 @dataclass(frozen=True)
 class RunScore:
-    """One run of one method on one scope: a test date, or `pooled` over the test dates.
+    """One run of one method on one scope: a test date, `pooled` or `date_mean`.
 
-    For `pooled`, IoU and F1 come from counts summed over the test dates, and
-    the area errors are the mean over test dates of the signed and absolute
-    per-date errors, in hectares.
+    For `pooled`, IoU and F1 come from counts summed over the test dates; for
+    `date_mean` they are the mean of the per-date values. For both, the area
+    errors are the mean over test dates of the signed and absolute per-date
+    errors, in hectares.
     """
 
     method: str
@@ -114,6 +116,30 @@ def run_scores(
         float(np.mean([s.abs_area_error_ha for s in per_date])),
     )
     return [*per_date, pooled_score]
+
+
+def date_mean_scores(scores: Sequence[RunScore]) -> list[RunScore]:
+    """Per `(method, run)`, the mean over its test-date scores, scope `date_mean`.
+
+    Every test date weighs the same, unlike `pooled`, where dates with more
+    valid lava pixels weigh more.
+    """
+    groups: dict[tuple[str, str], list[RunScore]] = {}
+    for score in scores:
+        if score.scope not in (POOLED, DATE_MEAN):
+            groups.setdefault((score.method, score.run), []).append(score)
+    return [
+        RunScore(
+            method,
+            run,
+            DATE_MEAN,
+            float(np.mean([s.iou for s in group])),
+            float(np.mean([s.f1 for s in group])),
+            float(np.mean([s.area_error_ha for s in group])),
+            float(np.mean([s.abs_area_error_ha for s in group])),
+        )
+        for (method, run), group in groups.items()
+    ]
 
 
 def _summary(method: str, scope: str, group: Sequence[RunScore]) -> SeedSummary:
