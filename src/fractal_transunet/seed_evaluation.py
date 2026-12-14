@@ -17,10 +17,10 @@ from fractal_transunet.evaluate import score_methods
 from fractal_transunet.provenance import write_run_record
 from fractal_transunet.seed_statistics import (
     RunScore,
-    SeedBootstrap,
+    SeedComparison,
     SeedSummary,
+    compare_seeds,
     run_scores,
-    seed_tile_bootstrap,
     summarise_seeds,
 )
 
@@ -71,8 +71,8 @@ def evaluate_seeds(config: SeedEvaluateConfig) -> list[SeedSummary]:
     scores, run_tiles = score_runs(config)
     summary = summarise_seeds(scores)
     rng = np.random.default_rng(config.seed)
-    comparisons: list[SeedBootstrap] = [
-        seed_tile_bootstrap((a, b), run_tiles[a], run_tiles[b], config.bootstrap_resamples, rng)
+    comparisons: list[SeedComparison] = [
+        compare_seeds((a, b), run_tiles[a], run_tiles[b], config.bootstrap_resamples, rng)
         for a, b in config.comparisons
     ]
     _write_csv(config.output_dir / "per_run.csv", scores)
