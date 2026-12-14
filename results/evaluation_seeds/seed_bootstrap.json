@@ -5,9 +5,12 @@
     "runs_a": 3,
     "runs_b": 3,
     "observed": -0.0168,
-    "low": -0.0419,
-    "high": 0.0088,
-    "resamples": 2000
+    "low": -0.0438,
+    "high": 0.0115,
+    "resamples": 2000,
+    "t_low": -0.0656,
+    "t_high": 0.032,
+    "t_df": 2.3867
   },
   {
     "a": "fractal",
@@ -15,9 +18,12 @@
     "runs_a": 3,
     "runs_b": 3,
     "observed": -0.0117,
-    "low": -0.0429,
-    "high": 0.0207,
-    "resamples": 2000
+    "low": -0.0439,
+    "high": 0.0211,
+    "resamples": 2000,
+    "t_low": -0.061,
+    "t_high": 0.0375,
+    "t_df": 3.9999
   },
   {
     "a": "transunet",
@@ -25,9 +31,12 @@
     "runs_a": 3,
     "runs_b": 3,
     "observed": -0.0051,
-    "low": -0.0295,
-    "high": 0.0138,
-    "resamples": 2000
+    "low": -0.03,
+    "high": 0.0152,
+    "resamples": 2000,
+    "t_low": -0.0535,
+    "t_high": 0.0434,
+    "t_df": 2.3913
   },
   {
     "a": "unet",
@@ -35,9 +44,12 @@
     "runs_a": 3,
     "runs_b": 1,
     "observed": 0.0403,
-    "low": 0.0064,
-    "high": 0.0791,
-    "resamples": 2000
+    "low": -0.0033,
+    "high": 0.1001,
+    "resamples": 2000,
+    "t_low": 0.0234,
+    "t_high": 0.0572,
+    "t_df": 2.0
   },
   {
     "a": "fractal",
@@ -45,8 +57,11 @@
     "runs_a": 3,
     "runs_b": 1,
     "observed": 0.0235,
-    "low": -0.0225,
-    "high": 0.0725,
-    "resamples": 2000
+    "low": -0.0305,
+    "high": 0.0848,
+    "resamples": 2000,
+    "t_low": -0.0306,
+    "t_high": 0.0777,
+    "t_df": 2.0
   }
 ]
