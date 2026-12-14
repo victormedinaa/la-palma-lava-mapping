@@ -1,0 +1,12 @@
+checkpoints:
+  fractal: results/runs/fractal_seed1/best.pt
+  transunet: results/runs/transunet_seed1/best.pt
+  unet: results/runs/unet_seed1/best.pt
+output_dir: results/deployment
+seed: 0
+sizes:
+- 64
+- 512
+timed_runs: 50
+tolerance: 0.0001
+warmup_runs: 10
