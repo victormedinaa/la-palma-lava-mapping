@@ -6,7 +6,7 @@ import yaml
 
 from fractal_transunet.cli import build_parser, main
 from fractal_transunet.config import (
-    EvaluateConfig,
+    SeedEvaluateConfig,
     TrainConfig,
     load_data_config,
     load_train_config,
@@ -88,9 +88,8 @@ def test_cli_seed_runs_write_distinct_directories_with_the_seed_recorded(tmp_pat
 
 
 def test_multi_seed_evaluation_config_points_at_the_seed_override_directories():
-    methods = read_config(Path("configs/evaluate_seeds.yaml"), EvaluateConfig).methods
+    runs = read_config(Path("configs/evaluate_seeds.yaml"), SeedEvaluateConfig).runs
     for model in ("unet", "transunet", "fractal"):
         headline = load_train_config(Path(f"configs/train/{model}.yaml"))
         assert headline.seed == 1
-        for seed in (1, 2, 3):
-            assert methods[f"{model}_seed{seed}"] == with_seed(headline, seed).output_dir
+        assert runs[model] == tuple(with_seed(headline, seed).output_dir for seed in (1, 2, 3))

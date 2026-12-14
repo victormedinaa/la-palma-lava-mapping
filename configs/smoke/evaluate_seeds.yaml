@@ -1,0 +1,13 @@
+data_config: configs/smoke/data.yaml
+runs:
+  index_nhi_swir: [results/smoke/baseline/nhi_swir]
+  unet: [results/smoke/runs/unet]
+  transunet: [results/smoke/runs/transunet]
+  fractal: [results/smoke/runs/fractal, results/smoke/runs/fractal_seed2]
+comparisons:
+  - [fractal, unet]
+  - [fractal, transunet]
+bootstrap_resamples: 200
+seed: 0
+output_dir: results/smoke/evaluation_seeds
+figures_dir: results/smoke/figures_seeds
