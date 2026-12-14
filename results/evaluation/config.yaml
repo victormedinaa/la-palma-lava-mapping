@@ -1,0 +1,20 @@
+bootstrap_resamples: 2000
+comparisons:
+- - fractal
+  - transunet
+- - fractal
+  - unet
+- - transunet
+  - unet
+- - unet
+  - index_darkening
+data_config: configs/data.yaml
+figures_dir: docs/figures
+methods:
+  fractal: results/runs/fractal_seed1
+  index_darkening: results/baseline/darkening
+  index_nhi_swir: results/baseline/nhi_swir
+  transunet: results/runs/transunet_seed1
+  unet: results/runs/unet_seed1
+output_dir: results/evaluation
+seed: 0
