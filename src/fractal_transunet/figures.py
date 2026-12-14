@@ -27,6 +27,7 @@ RGB_STRETCH = 0.25
 SWIR_STRETCH = 0.5
 INVALID_GREY = 0.6
 DPI = 150
+GRID_DPI = 90
 REFERENCE_COLOUR = "#222222"
 CREDIT_FONT_SIZE = 6
 CREDIT_MARGIN = 0.06
@@ -64,13 +65,13 @@ def credit_line(manifest: DataManifest) -> str:
     return f"{SENTINEL_NOTICE}. {ems}."
 
 
-def _save(figure: Figure, credit: str, output: Path) -> None:
+def _save(figure: Figure, credit: str, output: Path, dpi: int = DPI) -> None:
     figure.tight_layout()
     if credit:
         figure.subplots_adjust(bottom=CREDIT_MARGIN + figure.subplotpars.bottom)
         figure.text(0.01, 0.01, credit, fontsize=CREDIT_FONT_SIZE, color="0.35", wrap=True)
     output.parent.mkdir(parents=True, exist_ok=True)
-    figure.savefig(output, dpi=DPI)
+    figure.savefig(output, dpi=dpi)
     plt.close(figure)
 
 
@@ -133,7 +134,11 @@ def _test_manifest(manifest: DataManifest) -> DataManifest:
 
 
 def qualitative_grid(config: EvaluateConfig, output: Path) -> None:
-    """One row per test date: RGB, SWIR composite, EMS extent and every method's mask."""
+    """One row per test date: RGB, SWIR composite, EMS extent and every method's mask.
+
+    Saved at `GRID_DPI`, below the other figures, so the PNG of the full
+    eight-column grid stays under the 500 kB pre-commit size limit.
+    """
     data = load_data_config(config.data_config)
     manifest = load_manifest(data.manifest_path)
     scenes = load_dates(data, manifest.split.test)
@@ -160,7 +165,7 @@ def qualitative_grid(config: EvaluateConfig, output: Path) -> None:
             if row == 0:
                 axis.set_title(columns[column], fontsize=8)
         axes[row, 0].set_ylabel(scene.date, fontsize=8)
-    _save(figure, credit_line(_test_manifest(manifest)), output)
+    _save(figure, credit_line(_test_manifest(manifest)), output, GRID_DPI)
 
 
 def make_figures(config: EvaluateConfig) -> list[Path]:
