@@ -196,7 +196,7 @@ def seed_iou_by_date(per_run_csv: Path, output: Path, credit: str) -> None:
     a footer when not empty.
     """
     by_method, scopes = _read_run_ious(per_run_csv)
-    figure, axis = plt.subplots(figsize=(7.5, 4.0))
+    figure, axis = plt.subplots(figsize=(9.0, 4.0))
     step = METHOD_SPREAD / max(len(by_method), 1)
     for index, (method, per_scope) in enumerate(by_method.items()):
         colour = METHOD_COLOURS[index % len(METHOD_COLOURS)]
@@ -233,8 +233,9 @@ def seed_iou_by_date(per_run_csv: Path, output: Path, credit: str) -> None:
     axis.legend(
         frameon=False,
         fontsize=8,
-        ncol=3,
-        title="hollow: one run, filled: mean over runs",
+        loc="upper left",
+        bbox_to_anchor=(1.0, 1.0),
+        title="hollow: one run\nfilled: mean over runs",
         title_fontsize=8,
     )
     _save(figure, credit, output)
