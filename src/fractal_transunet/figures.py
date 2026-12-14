@@ -14,7 +14,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 from numpy.typing import NDArray
 
-from fractal_transunet.config import EvaluateConfig, load_data_config
+from fractal_transunet.config import EvaluateConfig, SeedEvaluateConfig, load_data_config
 from fractal_transunet.data.attribution import SENTINEL_NOTICE, ems_notice, labelled_products
 from fractal_transunet.data.manifest import DataManifest, load_manifest
 from fractal_transunet.data.scenes import SceneArrays, to_reflectance
@@ -30,6 +30,11 @@ DPI = 150
 REFERENCE_COLOUR = "#222222"
 CREDIT_FONT_SIZE = 6
 CREDIT_MARGIN = 0.06
+METHOD_COLOURS = ("#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac")
+METHOD_MARKERS = ("o", "s", "D", "^", "v")
+SEED_MARKER_SIZE = 18
+MEAN_MARKER_SIZE = 70
+METHOD_SPREAD = 0.7
 
 
 def _composite(
@@ -166,3 +171,74 @@ def make_figures(config: EvaluateConfig) -> list[Path]:
     area_over_time(config.output_dir / "per_date.csv", area, credit_line(manifest))
     qualitative_grid(config, grid)
     return [area, grid]
+
+
+def _read_run_ious(per_run_csv: Path) -> tuple[dict[str, dict[str, list[float]]], list[str]]:
+    by_method: dict[str, dict[str, list[float]]] = defaultdict(lambda: defaultdict(list))
+    scopes: list[str] = []
+    with per_run_csv.open() as handle:
+        for row in csv.DictReader(handle):
+            by_method[row["method"]][row["scope"]].append(float(row["iou"]))
+            if row["scope"] not in scopes:
+                scopes.append(row["scope"])
+    return by_method, scopes
+
+
+def seed_iou_by_date(per_run_csv: Path, output: Path, credit: str) -> None:
+    """Test IoU per date and pooled: one small marker per run, a large one for the run mean.
+
+    Methods are told apart by colour and marker shape; `credit` is printed as
+    a footer when not empty.
+    """
+    by_method, scopes = _read_run_ious(per_run_csv)
+    figure, axis = plt.subplots(figsize=(7.5, 4.0))
+    step = METHOD_SPREAD / max(len(by_method), 1)
+    for index, (method, per_scope) in enumerate(by_method.items()):
+        colour = METHOD_COLOURS[index % len(METHOD_COLOURS)]
+        marker = METHOD_MARKERS[index % len(METHOD_MARKERS)]
+        offset = (index - (len(by_method) - 1) / 2) * step
+        for position, scope in enumerate(scopes):
+            values = per_scope[scope]
+            x = position + offset
+            axis.scatter(
+                [x] * len(values),
+                values,
+                s=SEED_MARKER_SIZE,
+                marker=marker,
+                facecolors="none",
+                edgecolors=colour,
+                linewidths=1.0,
+            )
+            axis.scatter(
+                [x],
+                [float(np.mean(values))],
+                s=MEAN_MARKER_SIZE,
+                marker=marker,
+                color=colour,
+                edgecolors="white",
+                linewidths=1.5,
+                label=f"{method} (n={len(values)})" if position == 0 else None,
+            )
+    axis.set_xticks(range(len(scopes)), scopes)
+    axis.set_ylabel("test IoU against EMS")
+    axis.set_ylim(bottom=0)
+    axis.grid(axis="y", color="0.9")
+    axis.set_axisbelow(True)
+    axis.spines[["top", "right"]].set_visible(False)
+    axis.legend(
+        frameon=False,
+        fontsize=8,
+        ncol=3,
+        title="hollow: one run, filled: mean over runs",
+        title_fontsize=8,
+    )
+    _save(figure, credit, output)
+
+
+def make_seed_figures(config: SeedEvaluateConfig) -> list[Path]:
+    """Write the seed IoU figure into `config.figures_dir` and return its path."""
+    output = config.figures_dir / "seed_iou_by_date.png"
+    manifest = load_manifest(load_data_config(config.data_config).manifest_path)
+    credit = credit_line(_test_manifest(manifest))
+    seed_iou_by_date(config.output_dir / "per_run.csv", output, credit)
+    return [output]

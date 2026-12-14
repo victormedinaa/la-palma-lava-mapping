@@ -10,6 +10,7 @@ from fractal_transunet.config import (
     BaselineConfig,
     DeployConfig,
     EvaluateConfig,
+    SeedEvaluateConfig,
     TrainConfig,
     load_data_config,
 )
@@ -17,6 +18,8 @@ from fractal_transunet.data.manifest import scene_path
 from fractal_transunet.data.scenes import SceneArrays, load_scene, save_scene
 from fractal_transunet.deploy import run_deployment
 from fractal_transunet.evaluate import evaluate
+from fractal_transunet.figures import make_seed_figures
+from fractal_transunet.seed_evaluation import evaluate_seeds
 from fractal_transunet.synthetic import write_synthetic_dataset
 from fractal_transunet.train import train
 
@@ -119,6 +122,23 @@ def test_train_resume_evaluate_and_deploy_end_to_end(tmp_path):
     assert {row["method"] for row in summary} == {"darkening", "unet", "fractal"}
     with (tmp_path / "evaluation/per_date.csv").open() as handle:
         assert len(list(csv.DictReader(handle))) == 3 * DATES
+    seeds = SeedEvaluateConfig(
+        data_config=data_path,
+        runs={"darkening": (tmp_path / "b/darkening",), "models": tuple(runs.values())},
+        comparisons=(("models", "darkening"),),
+        bootstrap_resamples=50,
+        output_dir=tmp_path / "seeds",
+        figures_dir=tmp_path / "seed_figures",
+    )
+    seed_summary = evaluate_seeds(seeds)
+    pooled = {s.method: s for s in seed_summary if s.scope == "pooled"}
+    assert pooled["models"].runs == 2
+    assert pooled["darkening"].iou_std is None
+    assert json.loads((tmp_path / "seeds/provenance.json").read_text())["git_tracked_clean"] in (
+        True,
+        False,
+    )
+    assert all(path.stat().st_size > 0 for path in make_seed_figures(seeds))
     rows = run_deployment(
         DeployConfig(
             checkpoints={"fractal": runs["fractal"] / "best.pt"},

@@ -13,6 +13,7 @@ from fractal_transunet.config import (
     ComplexityConfig,
     DeployConfig,
     EvaluateConfig,
+    SeedEvaluateConfig,
     load_data_config,
     load_train_config,
     read_config,
@@ -22,9 +23,10 @@ from fractal_transunet.data.manifest import load_manifest
 from fractal_transunet.data.pipeline import build_manifest, fetch, http_client
 from fractal_transunet.deploy import run_deployment
 from fractal_transunet.evaluate import evaluate
-from fractal_transunet.figures import make_figures
+from fractal_transunet.figures import make_figures, make_seed_figures
 from fractal_transunet.predict import predict_scene
 from fractal_transunet.scl_census import planetary_computer_reader, run_census
+from fractal_transunet.seed_evaluation import evaluate_seeds
 from fractal_transunet.synthetic import write_synthetic_dataset
 from fractal_transunet.train import train
 
@@ -86,6 +88,15 @@ def _figures(args: argparse.Namespace) -> None:
         LOGGER.info("wrote %s", path)
 
 
+def _evaluate_seeds(args: argparse.Namespace) -> None:
+    evaluate_seeds(read_config(args.config, SeedEvaluateConfig))
+
+
+def _figures_seeds(args: argparse.Namespace) -> None:
+    for path in make_seed_figures(read_config(args.config, SeedEvaluateConfig)):
+        LOGGER.info("wrote %s", path)
+
+
 def _complexity(args: argparse.Namespace) -> None:
     run_complexity(read_config(args.config, ComplexityConfig))
 
@@ -143,12 +154,24 @@ COMMANDS: tuple[tuple[str, Handler, str, Path | None], ...] = (
         None,
     ),
     (
+        "evaluate-seeds",
+        _evaluate_seeds,
+        "Score every seed of every method; mean, std and a seed-and-tile bootstrap.",
+        None,
+    ),
+    (
         "scl-census",
         _scl_census,
         "Tabulate SCL classes inside and outside the EMS lava extent on one date.",
         DEFAULT_DATA_CONFIG,
     ),
     ("figures", _figures, "Draw the area-over-time figure and the test-date grid.", None),
+    (
+        "figures-seeds",
+        _figures_seeds,
+        "Draw test IoU per date for every run and the mean across seeds.",
+        None,
+    ),
     ("complexity", _complexity, "Count parameters and FLOPs of the configured models.", None),
     ("deploy", _deploy, "Export to ONNX, check parity with PyTorch and time ONNX Runtime.", None),
     (
