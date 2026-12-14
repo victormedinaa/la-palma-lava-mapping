@@ -21,35 +21,62 @@ than those they were trained on? And does a FractalNet-style encoder block
 Test dates: 2021-11-29, 12-04, 12-09 and 12-14. Scores are over pixels the
 cloud screen kept, against the EMS EMSR546 extent paired with each scene.
 Pooled IoU and F1 sum the confusion counts over the four dates. Area error is
-predicted minus EMS hectares over the same pixels, averaged over dates.
+predicted minus EMS hectares over the same pixels, averaged over dates. Model
+cells are mean ± sample standard deviation over 3 seeds (1, 2, 3); the
+thresholds are deterministic.
 
 | Method | Params | GFLOPs / 64 px patch | Seeds | Pooled IoU | Pooled F1 | Mean abs. area error (ha) | ONNX ms / 64 px patch, 1 thread |
 |---|---|---|---|---|---|---|---|
-| Threshold, SWIR hotspot index | 0 | n/a | n/a | 0.224 | 0.365 | 365 | n/a |
-| Threshold, NIR-SWIR darkening | 0 | n/a | n/a | 0.104 | 0.189 | 7075 | n/a |
-| U-Net | 912k | 0.55 | 1 | pending | pending | pending | pending |
-| TransUNet-style | 920k | 0.48 | 1 | pending | pending | pending | pending |
-| FractalTransUNet (depth 3) | 922k | 0.64 | 1 | pending | pending | pending | pending |
+| Threshold, SWIR hotspot index | 0 | n/a | 1 | 0.224 | 0.365 | 365 | n/a |
+| Threshold, NIR-SWIR darkening | 0 | n/a | 1 | 0.104 | 0.189 | 7075 | n/a |
+| U-Net | 912k | 0.55 | 3 | 0.264 ± 0.007 | 0.418 ± 0.009 | 502 ± 31 | pending |
+| TransUNet-style | 920k | 0.48 | 3 | 0.259 ± 0.022 | 0.411 ± 0.028 | 536 ± 29 | pending |
+| FractalTransUNet (depth 3) | 922k | 0.64 | 3 | 0.247 ± 0.022 | 0.396 ± 0.028 | 556 ± 31 | pending |
 
-Sources: `results/evaluation_baseline/summary.csv` (thresholds) and
-`results/complexity/complexity.csv` (size). The model rows and the paired
-bootstrap of IoU differences (fractal minus TransUNet-style, fractal minus
-U-Net) are pending: training needs up to 2 h 45 min of CPU at two
-threads and has not been run yet. The commands are under "Reproduce".
-For the two thresholds the bootstrap (2000 resamples of 64 px tiles within
-dates, `results/evaluation_baseline/bootstrap.json`) puts the pooled IoU
-difference at 0.119, 95 % interval [0.079, 0.162].
+Sources: `results/evaluation_seeds/seed_summary.csv` (rows `pooled`, all
+methods) and `results/complexity/complexity.csv` (size), from
+`uv run lava evaluate-seeds --config configs/evaluate_seeds.yaml`. The ONNX
+column is pending until `lava deploy` is rerun with provenance (see
+"Reproduce").
 
-The two thresholds already say something. The SWIR hotspot index finds hot
-lava and misses cooled flow, so it never exceeds 0.35 IoU on a test date, and
-on 2021-12-14 it fires on speckle over the sea and drops to 0.06. The
-darkening index, tuned on the training dates, collapses to labelling almost
-everything as lava: tephra fall darkened the ground around the flow as much as
-the lava did (see "What did not work").
+**The fractal encoder does not help.** FractalTransUNet minus U-Net pooled
+test IoU is -0.017, 95 % interval [-0.042, 0.009]; minus TransUNet-style it
+is -0.012 [-0.043, 0.021]. Both intervals contain zero, so at matched
+parameters FractalTransUNet does not beat either baseline network on these
+dates, and it costs 31 % more FLOPs than TransUNet-style. TransUNet-style
+minus U-Net is -0.005 [-0.030, 0.014].
 
-![Lava area per date, EMS against the two thresholds](docs/figures/baseline/area_over_time.png)
+**The networks barely beat a tuned threshold.** U-Net minus the SWIR
+hotspot threshold is +0.040 [0.006, 0.079]; FractalTransUNet minus the
+threshold is +0.024 [-0.022, 0.073]. In area, every network is worse than the
+threshold: all three underestimate the EMS extent on every test date, by
+438 to 656 ha on average across seeds (no run overestimates on any test date, `results/evaluation_seeds/per_run.csv`), while the threshold errs in both
+directions.
 
-![Test dates: RGB, SWIR false colour, EMS and the two thresholds; grey is masked](docs/figures/baseline/test_dates_grid.png)
+Intervals come from `results/evaluation_seeds/seed_bootstrap.json`: 2000
+resamples that draw 64 px tiles with replacement within each test date, the
+same draw for every run of both methods, and draw each method's seeds with
+replacement; NumPy `default_rng(0)`. Spatial autocorrelation between
+neighbouring tiles and only three seeds make these intervals descriptive.
+
+The best validation IoU (2021-11-19) of the nine runs lies between 0.54 and
+0.61 (`results/runs/*/summary.json`), against 0.23 to 0.27 pooled on the test
+dates: the later flow field is harder than the date the models were selected
+on. Per date, the networks peak on 2021-12-09 (0.40 to 0.43 mean IoU) and fall
+below 0.10 on 2021-12-14, where the SWIR threshold also drops to 0.06 by
+firing on speckle over the sea.
+
+![Test IoU per date for every run, with the mean over seeds](docs/figures/seeds/seed_iou_by_date.png)
+
+![Lava area per date, EMS against every method, seed 1](docs/figures/area_over_time.png)
+
+![Test dates: RGB, SWIR false colour, EMS and every method at seed 1; grey is masked](docs/figures/test_dates_grid.png)
+
+The seed-1 figures and `results/evaluation/` come from
+`uv run lava evaluate --config configs/evaluate.yaml` and
+`uv run lava figures --config configs/evaluate.yaml`.
+The two thresholds alone: `results/evaluation_baseline/`, with figures in
+`docs/figures/baseline/`.
 
 ## Run it
 
@@ -142,43 +169,33 @@ model costs 31 % more than the TransUNet-style one per patch.
 
 ## Reproduce
 
-All on CPU. The training times are upper-bound estimates, not measurements of
-full runs: one epoch plus validation took 65 s (U-Net), 86 s (TransUNet-style)
-and 110 s (FractalTransUNet) with two threads on a shared 8-core machine, and
-a run stops after 35 epochs or 8 epochs without a better validation IoU. The
-predictions for all 12 dates add about a minute per model. The whole headline
-fits in about 2 h 45 min at two threads; more threads shorten it.
+All on CPU. Measured training times of the nine runs, from
+`train_seconds` in `results/runs/*/summary.json` (PyTorch used 4 threads on a
+shared 8-core laptop): U-Net 516 to 1128 s, TransUNet-style 736 to 2284 s,
+FractalTransUNet 968 to 2866 s. Seeds 1, 2 and 3 took 90, 98 and 37 min for
+the three models; a run stops after 35 epochs or 8 epochs without a better
+validation IoU, which explains the spread.
 
 ```bash
 uv run lava data-fetch                                  # about 30 s
 uv run lava baseline --config configs/baseline.yaml     # about 10 s
-uv run lava train --config configs/train/unet.yaml      # estimate at most 40 min
-uv run lava train --config configs/train/transunet.yaml # estimate at most 52 min
-uv run lava train --config configs/train/fractal.yaml   # estimate at most 66 min
-uv run lava evaluate --config configs/evaluate.yaml     # under a minute
-uv run lava figures --config configs/evaluate.yaml
-uv run lava complexity --config configs/complexity.yaml
-uv run lava deploy --config configs/deploy.yaml         # estimate 10 min: export, parity, latency at 64 and 512 px
-```
-
-The headline configs train seed 1. Seeds 2 and 3 come from the same configs
-with `--seed`, which also renames the output directory to
-`results/runs/<model>_seed<N>`, so no run overwrites another (about 2 h 40 min
-per extra seed for the three models, estimated as above):
-
-```bash
-for seed in 2 3; do
+for seed in 1 2 3; do
   for model in unet transunet fractal; do
     uv run lava train --config configs/train/$model.yaml --seed $seed
   done
 done
-uv run lava evaluate --config configs/evaluate_seeds.yaml  # seeds 1-3 as separate rows
+uv run lava evaluate-seeds --config configs/evaluate_seeds.yaml   # under a minute
+uv run lava figures-seeds --config configs/evaluate_seeds.yaml
+uv run lava evaluate --config configs/evaluate.yaml               # seed 1 only
+uv run lava figures --config configs/evaluate.yaml
+uv run lava complexity --config configs/complexity.yaml
+uv run lava deploy --config configs/deploy.yaml   # about 6 min: export, parity, latency at 64 and 512 px
 ```
 
-`configs/evaluate_seeds.yaml` scores every seed directory as its own method in
-`results/evaluation_seeds/`, one row per seed; it does not average over seeds.
-Each run writes its resolved config, git SHA, seed and package versions next
-to its outputs, and
+`--seed` replaces the config seed and renames the output directory to
+`results/runs/<model>_seed<N>`, so no run overwrites another. Each run writes
+its resolved config, git SHA, whether tracked files matched that commit, seed
+and package versions next to its outputs, and
 
 ```bash
 uv run lava train --config configs/train/unet.yaml --resume results/runs/unet_seed1/last.pt
@@ -186,8 +203,9 @@ uv run lava train --config configs/train/unet.yaml --resume results/runs/unet_se
 
 continues an interrupted run (add the same `--seed` for seeds 2 and 3).
 Training is seeded (Python, PyTorch, and a per-item NumPy generator for
-augmentation); I have not checked bitwise reproducibility across thread
-counts or machines.
+augmentation), but it is not bitwise reproducible here: an interrupted first
+attempt at U-Net seed 1 logged a different epoch-1 loss (1.3722 against
+1.3718) from the run kept.
 
 ## How this differs from existing work
 
@@ -210,6 +228,10 @@ tuned thresholds with their size and CPU latency.
   and 0.46 outside: tephra fall, and possibly seasonal change, darkened the
   surroundings more than the flow, and hot lava brightens SWIR, which
   pushes the index the wrong way. EMS maps tephra as a separate "Ash fall" class.
+- **Fractal encoder.** At matched parameters it scores lowest of the three
+  networks in pooled IoU (0.247 ± 0.022 over 3 seeds) and its difference from
+  U-Net has an interval containing zero (see "Results"); I found no setting in
+  this study where it helps.
 - **Standard SCL cloud mask.** Masking thin cirrus and shadow removed the
   active flow itself (45.0 % of the lava on 2021-09-30, see "Data") and left
   4 usable dates; see `docs/decisions.md`.
@@ -225,11 +247,12 @@ tuned thresholds with their size and CPU latency.
 - Plume is not masked unless Sen2Cor calls it cloud; it covers the vent on
   2021-10-30, a training date.
 - Every model is trained from scratch with one recipe and no pretrained
-  weights; a pretrained TransUNet backbone is not compared. One seed (seed 1) per
-  model in the headline.
+  weights; a pretrained TransUNet backbone is not compared. Three seeds per
+  model; the bootstrap draws from only three runs per method.
 - The study window loses about 150 m on the east to the tile edge and is trimmed to
   whole 64-pixel patches; the flow lies well inside it.
-- ONNX export uses the TorchScript-based exporter at fixed input sizes.
+- ONNX export uses the TorchScript-based exporter at fixed input sizes. Parity
+  and CPU latency for the trained models are pending (no committed result file).
 
 ## References
 
